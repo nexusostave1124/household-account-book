@@ -98,6 +98,28 @@
       pointer-events: none;
       animation: confettiFall 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
     }
+    /* 確変中のゆっくり紙吹雪＆時短中の雪アニメーション */
+    @keyframes ambientSnowFall {
+      0% {
+        transform: translateY(-20px) translateX(0px) rotate(0deg);
+        opacity: 0.9;
+      }
+      50% {
+        transform: translateY(50vh) translateX(18px) rotate(180deg);
+        opacity: 0.85;
+      }
+      100% {
+        transform: translateY(105vh) translateX(-12px) rotate(360deg);
+        opacity: 0;
+      }
+    }
+    .ambient-particle {
+      position: fixed;
+      top: -20px;
+      z-index: 9998;
+      pointer-events: none;
+      animation: ambientSnowFall 6.2s linear forwards;
+    }
     /* 時計の発光（対象色グロー）スタイル */
     .clock-glow-black {
       color: #1c1917;
@@ -180,17 +202,13 @@
       background-color: #27272a !important;
       border-color: #52525b !important;
     }
-    /* スマスロット図柄の白枠・視認性確保（ダークテーマ時も白背景＆白枠を維持） */
+    /* スマスロット図柄枠（元の落ち着いた枠色＋枠いっぱいに特大図柄） */
     .smaslot-reel-cell {
-      background-color: #ffffff !important;
-      border: 3px solid #ffffff !important;
-      box-shadow: 0 0 0 2px #f59e0b, inset 0 2px 6px rgba(0, 0, 0, 0.14) !important;
-      text-shadow:
-        -1.5px -1.5px 0 #ffffff,
-         1.5px -1.5px 0 #ffffff,
-        -1.5px  1.5px 0 #ffffff,
-         1.5px  1.5px 0 #ffffff,
-         0 2px 4px rgba(0, 0, 0, 0.22);
+      background-color: #faf8f5 !important;
+      border: 2px solid #d6d3d1 !important;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+      line-height: 1 !important;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
     }
     body.app-theme-black input,
     body.app-theme-black select,
@@ -1831,7 +1849,7 @@
 
   <!-- モーダル7: お楽しみモーダル（スマスロット ／ 🪙排出ダーツ ／ おみくじ） -->
   <div id="fun-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/50 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-4 sm:p-5 shadow-xl space-y-3.5 max-h-[92vh] overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-stone-200 max-w-lg w-full p-4 sm:p-5 shadow-xl space-y-3.5 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-stone-100 pb-2.5">
         <h3 class="text-base font-bold text-stone-900">🎰 スマスロット＆お楽しみ</h3>
         <button id="close-fun-modal-btn" type="button" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">
@@ -1864,7 +1882,7 @@
         </button>
       </div>
 
-      <!-- パネル1: スマスロット本体（拡張リール＆PUSH長押しオート対応） -->
+      <!-- パネル1: スマスロット本体（拡張リール＆PUSH長押しオートトグル対応） -->
       <div id="fun-panel-slot" class="rounded-2xl border-2 border-amber-400/90 bg-gradient-to-b from-stone-900 via-stone-800 to-stone-900 p-4 text-center space-y-3 shadow-md">
         <div class="flex items-center justify-between gap-1 text-[11px] font-bold px-0.5">
           <span class="text-amber-300 tracking-wide">✨ スマスロット ✨</span>
@@ -1876,22 +1894,22 @@
           </span>
         </div>
 
-        <!-- 回転数・残り確変中/時短ステータスバー -->
-        <div class="flex items-center justify-between text-[10px] font-bold text-stone-300 bg-stone-950/80 px-3 py-1.5 rounded-lg border border-stone-700/80 tabular-nums">
-          <span id="slot-spin-count-label">総回転：0回</span>
-          <span id="slot-remaining-label" class="text-amber-300">通常モード（1回転 3枚）</span>
+        <!-- 回転数・大当り間回転数・残り確変中/時短ステータスバー -->
+        <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold text-stone-300 bg-stone-950/80 px-3 py-1.5 rounded-lg border border-stone-700/80 tabular-nums">
+          <span id="slot-spin-count-label">総回転：0回 ｜ 大当り間：0回</span>
+          <span id="slot-remaining-label" class="text-amber-300">通常（3枚）</span>
           <span id="slot-hit-count-label">大当り：0回</span>
         </div>
 
-        <!-- 拡張3リール表示枠（白枠・1〜9数字） -->
+        <!-- 特大3リール表示枠（枠いっぱいに図柄を大きく表示） -->
         <div class="grid grid-cols-3 gap-2.5 bg-stone-950 p-3 rounded-2xl border border-amber-500/40 shadow-inner">
-          <div id="slot-reel-0" class="smaslot-reel-cell h-24 sm:h-28 rounded-xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-amber-500 select-none transition-transform tabular-nums">
+          <div id="slot-reel-0" class="smaslot-reel-cell h-32 sm:h-40 rounded-2xl flex items-center justify-center text-7xl sm:text-8xl font-extrabold text-amber-500 select-none transition-transform tabular-nums overflow-hidden">
             7
           </div>
-          <div id="slot-reel-1" class="smaslot-reel-cell h-24 sm:h-28 rounded-xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-amber-500 select-none transition-transform tabular-nums">
+          <div id="slot-reel-1" class="smaslot-reel-cell h-32 sm:h-40 rounded-2xl flex items-center justify-center text-7xl sm:text-8xl font-extrabold text-amber-500 select-none transition-transform tabular-nums overflow-hidden">
             7
           </div>
-          <div id="slot-reel-2" class="smaslot-reel-cell h-24 sm:h-28 rounded-xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-amber-500 select-none transition-transform tabular-nums">
+          <div id="slot-reel-2" class="smaslot-reel-cell h-32 sm:h-40 rounded-2xl flex items-center justify-center text-7xl sm:text-8xl font-extrabold text-amber-500 select-none transition-transform tabular-nums overflow-hidden">
             7
           </div>
         </div>
@@ -1902,7 +1920,7 @@
             type="button"
             class="flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950 hover:from-amber-300 hover:to-yellow-400 active:scale-95 transition-all cursor-pointer shadow-sm select-none touch-none"
           >
-            PUSH（3枚・長押しオート）
+            PUSH（3枚・長押しオート切替）
           </button>
           <button
             id="slot-bonus-btn"
@@ -1943,26 +1961,26 @@
         </div>
 
         <p id="darts-status-text" class="text-xs text-emerald-100 leading-relaxed">
-          スロットの🪙をすべて排出すると、10枚につき1本のダーツ（最低1本）に変換して高得点＆メダル大量獲得に挑戦できます！
+          スロットの🪙をすべて排出すると、🪙5枚につき1本のダーツに変換！（中央 +35枚 ／ 1輪ごとに -7枚 ／ 外枠 -3枚）
         </p>
 
         <!-- ダーツボード描画エリア -->
         <div class="relative mx-auto w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center select-none">
           <svg id="darts-board-svg" viewBox="0 0 240 240" class="w-full h-full drop-shadow-lg">
-            <!-- 外枠 -->
-            <circle cx="120" cy="120" r="114" fill="#18181b" stroke="#f59e0b" stroke-width="4" />
-            <!-- ダブルリング (20pt) -->
+            <!-- 外枠 (-3枚) -->
+            <circle cx="120" cy="120" r="114" fill="#18181b" stroke="#f43f5e" stroke-width="4" />
+            <!-- 第5リング (0枚) -->
             <circle cx="120" cy="120" r="98" fill="#15803d" stroke="#ffffff" stroke-width="2" />
-            <!-- シングル外 (10pt) -->
+            <!-- 第4リング (+7枚) -->
             <circle cx="120" cy="120" r="80" fill="#faf8f5" stroke="#1c1917" stroke-width="2" />
-            <!-- トリプルリング (50pt) -->
-            <circle cx="120" cy="120" r="56" fill="#dc2626" stroke="#ffffff" stroke-width="2" />
-            <!-- シングル内 (30pt) -->
-            <circle cx="120" cy="120" r="38" fill="#1c1917" stroke="#ffffff" stroke-width="2" />
-            <!-- アウターブル (80pt) -->
-            <circle cx="120" cy="120" r="20" fill="#16a34a" stroke="#ffffff" stroke-width="2" />
-            <!-- インナーブル BULL (150pt) -->
-            <circle cx="120" cy="120" r="9" fill="#ef4444" stroke="#fde047" stroke-width="2" />
+            <!-- 第3リング (+14枚) -->
+            <circle cx="120" cy="120" r="62" fill="#dc2626" stroke="#ffffff" stroke-width="2" />
+            <!-- 第2リング (+21枚) -->
+            <circle cx="120" cy="120" r="44" fill="#1c1917" stroke="#ffffff" stroke-width="2" />
+            <!-- 第1リング (+28枚) -->
+            <circle cx="120" cy="120" r="26" fill="#16a34a" stroke="#ffffff" stroke-width="2" />
+            <!-- 中央 BULL (+35枚) -->
+            <circle cx="120" cy="120" r="11" fill="#ef4444" stroke="#fde047" stroke-width="2" />
             <!-- 十字ガイド線 -->
             <line x1="120" y1="6" x2="120" y2="234" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
             <line x1="6" y1="120" x2="234" y2="120" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
@@ -1974,6 +1992,11 @@
             <!-- 刺さったダーツピン群 -->
             <g id="darts-pins-layer"></g>
           </svg>
+        </div>
+
+        <div class="flex items-center justify-between text-xs font-bold bg-stone-950/80 px-3 py-2 rounded-xl border border-emerald-700/60 text-emerald-200 tabular-nums">
+          <span id="darts-score-label">合計スコア：0 pt</span>
+          <span id="darts-reward-label">獲得収支：0枚</span>
         </div>
 
         <div class="flex items-center justify-between text-xs font-bold bg-stone-950/80 px-3 py-2 rounded-xl border border-emerald-700/60 text-emerald-200 tabular-nums">
@@ -2736,13 +2759,15 @@
     document.getElementById('open-fun-modal-btn').addEventListener('click', () => {
       updateStreakAndFunUi();
       updateSlotUi();
+      updateAmbientWeatherEffect();
       setFunModalTab('slot');
       funModal.classList.remove('hidden');
       funModal.classList.add('flex');
     });
 
     function closeFunModal() {
-      stopAutoSpinHold();
+      stopAutoSpinMode();
+      stopAmbientWeatherEffect();
       stopDartsAimLoop();
       funModal.classList.add('hidden');
       funModal.classList.remove('flex');
@@ -2783,11 +2808,16 @@
       mode: 'normal', // 'normal' | 'kakuhen' | 'jitan'
       remaining: 0,
       totalSpins: 0,
+      spinsSinceHit: 0,
       hitCount: 0
     };
     let isSlotSpinning = false;
-    let isAutoSpinHolding = false;
+    let isAutoSpinActive = false;
     let autoSpinTimer = null;
+    let pushHoldTimeout = null;
+    let didLongPressTrigger = false;
+    let ambientParticleTimer = null;
+    let currentAmbientMode = null;
 
     try {
       const savedSlot = JSON.parse(localStorage.getItem(SMASLOT_STATE_KEY) || 'null');
@@ -2796,6 +2826,7 @@
         slotState.mode = ['normal', 'kakuhen', 'jitan'].includes(savedSlot.mode) ? savedSlot.mode : 'normal';
         slotState.remaining = Math.max(0, Math.round(Number(savedSlot.remaining) || 0));
         slotState.totalSpins = Math.max(0, Math.round(Number(savedSlot.totalSpins) || 0));
+        slotState.spinsSinceHit = Math.max(0, Math.round(Number(savedSlot.spinsSinceHit) || 0));
         slotState.hitCount = Math.max(0, Math.round(Number(savedSlot.hitCount) || 0));
       }
     } catch (e) {
@@ -2807,6 +2838,68 @@
         localStorage.setItem(SMASLOT_STATE_KEY, JSON.stringify(slotState));
       } catch (e) {
         // ignore
+      }
+    }
+
+    function spawnAmbientParticle(type) {
+      const el = document.createElement('div');
+      el.className = 'ambient-particle';
+      el.style.left = `${Math.random() * 100}vw`;
+      if (type === 'kakuhen') {
+        const colors = ['#f59e0b', '#f43f5e', '#3b82f6', '#10b981', '#a855f7', '#fde047'];
+        el.style.width = `${6 + Math.random() * 6}px`;
+        el.style.height = `${10 + Math.random() * 8}px`;
+        el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        el.style.borderRadius = '2px';
+        el.style.animationDuration = `${5.4 + Math.random() * 2.2}s`;
+      } else {
+        // jitan: 雪の結晶・白い雪玉
+        const size = 6 + Math.random() * 7;
+        el.style.width = `${size}px`;
+        el.style.height = `${size}px`;
+        el.style.borderRadius = '9999px';
+        el.style.backgroundColor = '#ffffff';
+        el.style.boxShadow = '0 0 8px rgba(186, 230, 253, 0.95), 0 0 2px rgba(255,255,255,1)';
+        el.style.animationDuration = `${6.0 + Math.random() * 2.5}s`;
+      }
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 8800);
+    }
+
+    function updateAmbientWeatherEffect() {
+      const isModalOpen = !funModal.classList.contains('hidden');
+      const targetMode = isModalOpen && (slotState.mode === 'kakuhen' || slotState.mode === 'jitan')
+        ? slotState.mode
+        : null;
+
+      if (currentAmbientMode === targetMode && ambientParticleTimer) return;
+
+      if (ambientParticleTimer) {
+        clearInterval(ambientParticleTimer);
+        ambientParticleTimer = null;
+      }
+      currentAmbientMode = targetMode;
+
+      if (!targetMode) return;
+
+      for (let i = 0; i < 6; i++) {
+        setTimeout(() => {
+          if (currentAmbientMode === targetMode) spawnAmbientParticle(targetMode);
+        }, i * 180);
+      }
+
+      ambientParticleTimer = setInterval(() => {
+        if (currentAmbientMode === targetMode) {
+          spawnAmbientParticle(targetMode);
+        }
+      }, targetMode === 'kakuhen' ? 320 : 380);
+    }
+
+    function stopAmbientWeatherEffect() {
+      currentAmbientMode = null;
+      if (ambientParticleTimer) {
+        clearInterval(ambientParticleTimer);
+        ambientParticleTimer = null;
       }
     }
 
@@ -2865,7 +2958,7 @@
       const cost = getSpinCost(slotState.mode);
 
       if (badge) badge.textContent = `🪙 ${slotState.medals}枚`;
-      if (spinLabel) spinLabel.textContent = `総回転：${slotState.totalSpins}回`;
+      if (spinLabel) spinLabel.textContent = `総回転：${slotState.totalSpins}回 ｜ 大当り間：${slotState.spinsSinceHit}回`;
       if (hitLabel) hitLabel.textContent = `大当り：${slotState.hitCount}回`;
 
       if (modeBadge) {
@@ -2873,7 +2966,7 @@
           modeBadge.textContent = '🔥 確変中（1/48.4）';
           modeBadge.className = 'px-2 py-0.5 rounded-full bg-rose-600 border border-amber-300 text-white tabular-nums';
         } else if (slotState.mode === 'jitan') {
-          modeBadge.textContent = '⚡ 時短中（1/64.8）';
+          modeBadge.textContent = '❄️ 時短中（1/64.8）';
           modeBadge.className = 'px-2 py-0.5 rounded-full bg-blue-600 border border-blue-300 text-white tabular-nums';
         } else {
           modeBadge.textContent = '通常（1/158.4）';
@@ -2883,23 +2976,28 @@
 
       if (remLabel) {
         if (slotState.mode === 'kakuhen') {
-          remLabel.textContent = `確変中 残り${slotState.remaining}回（1回転1枚）`;
+          remLabel.textContent = `確変中 残り${slotState.remaining}回（1枚）`;
           remLabel.className = 'text-rose-300 font-extrabold';
         } else if (slotState.mode === 'jitan') {
-          remLabel.textContent = `時短中 残り${slotState.remaining}回（1回転1枚）`;
+          remLabel.textContent = `時短中 残り${slotState.remaining}回（1枚）`;
           remLabel.className = 'text-sky-300 font-extrabold';
         } else {
-          remLabel.textContent = '通常モード（1回転 3枚）';
+          remLabel.textContent = '通常（3枚）';
           remLabel.className = 'text-amber-300';
         }
       }
 
       if (spinBtn) {
-        spinBtn.textContent = isAutoSpinHolding
-          ? `🔥 オート回転中（${cost}枚消費）`
-          : `PUSH（${cost}枚・長押しオート）`;
+        if (isAutoSpinActive) {
+          spinBtn.textContent = `🔥 オートON中（長押しでOFF）`;
+          spinBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-rose-500 to-amber-500 text-white hover:from-rose-400 hover:to-amber-400 active:scale-95 transition-all cursor-pointer shadow-sm select-none touch-none';
+        } else {
+          spinBtn.textContent = `PUSH（${cost}枚・長押しオートON）`;
+          spinBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950 hover:from-amber-300 hover:to-yellow-400 active:scale-95 transition-all cursor-pointer shadow-sm select-none touch-none';
+        }
       }
 
+      updateAmbientWeatherEffect();
       saveSlotState();
     }
 
@@ -2922,7 +3020,7 @@
       const cost = getSpinCost(currentMode);
 
       if (slotState.medals < cost) {
-        stopAutoSpinHold();
+        stopAutoSpinMode();
         showToast(`メダル不足（必要：${cost}枚）＋50枚で補充できます`);
         return;
       }
@@ -2930,6 +3028,7 @@
       isSlotSpinning = true;
       slotState.medals -= cost;
       slotState.totalSpins += 1;
+      slotState.spinsSinceHit += 1;
       updateSlotUi();
 
       const reelEls = [
@@ -2937,38 +3036,8 @@
         document.getElementById('slot-reel-1'),
         document.getElementById('slot-reel-2')
       ];
-
-      // 大当り確率判定（通常:1/158.4, 時短:1/64.8, 確変:1/48.4）
-      const denom = currentMode === 'kakuhen' ? 48.4 : currentMode === 'jitan' ? 64.8 : 158.4;
-      const isHit = Math.random() < (1 / denom);
-
-      let finalNums = [1, 2, 3];
-      let hitType = null; // 'zukara' | 'tokuzu' | null
-
-      if (isHit) {
-        if (Math.random() < 0.8) {
-          hitType = 'zukara';
-          const num = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
-          finalNums = [num, num, num];
-        } else {
-          hitType = 'tokuzu';
-          const baseSet = Math.random() < 0.5 ? [1, 3, 5] : [3, 7, 9];
-          finalNums = [...baseSet].sort(() => Math.random() - 0.5);
-        }
-      } else {
-        while (true) {
-          const n0 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
-          const n1 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
-          const n2 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
-          if (!(n0 === n1 && n1 === n2) && !isTokuzuMatch([n0, n1, n2])) {
-            finalNums = [n0, n1, n2];
-            break;
-          }
-        }
-      }
-
-      // 長押しオート中はテンポよく回転・停止
-      const speedScale = isAutoSpinHolding ? 0.55 : 1.0;
+      // オートON中はテンポよく回転・停止
+      const speedScale = isAutoSpinActive ? 0.52 : 1.0;
 
       const intervals = reelEls.map((el, idx) => {
         el.classList.add('scale-105');
@@ -2989,6 +3058,7 @@
 
             if (hitType) {
               slotState.hitCount += 1;
+              slotState.spinsSinceHit = 0;
               let winMedals = 0;
 
               if (hitType === 'zukara') {
@@ -3021,7 +3091,7 @@
                 if (slotState.remaining <= 0) {
                   slotState.mode = 'jitan';
                   slotState.remaining = 50;
-                  showToast('確変中100回終了 → 時短中50回へ突入！');
+                  showToast('確変中100回終了 → ❄️ 時短中50回へ突入！');
                 }
               } else if (slotState.mode === 'jitan') {
                 slotState.remaining -= 1;
@@ -3038,10 +3108,10 @@
               updateSlotUi();
             }
 
-            // 長押し継続中なら自動で次の回転を開始
-            if (isAutoSpinHolding) {
+            // オートON状態なら離していても自動で次の回転を開始
+            if (isAutoSpinActive) {
               autoSpinTimer = setTimeout(() => {
-                if (isAutoSpinHolding) executeSingleSlotSpin();
+                if (isAutoSpinActive) executeSingleSlotSpin();
               }, 110);
             }
           }
@@ -3049,38 +3119,61 @@
       });
     }
 
-    function stopAutoSpinHold() {
-      isAutoSpinHolding = false;
+    function startAutoSpinMode() {
+      if (isAutoSpinActive) return;
+      isAutoSpinActive = true;
+      updateSlotUi();
+      showToast('🔥 オートON（離しても継続・もう一度長押しでOFF）');
+      if (!isSlotSpinning) {
+        executeSingleSlotSpin();
+      }
+    }
+
+    function stopAutoSpinMode() {
+      const wasActive = isAutoSpinActive;
+      isAutoSpinActive = false;
       if (autoSpinTimer) {
         clearTimeout(autoSpinTimer);
         autoSpinTimer = null;
       }
       updateSlotUi();
+      if (wasActive) {
+        showToast('⏹️ オートOFFにしました');
+      }
     }
 
     const pushSlotBtn = document.getElementById('spin-slot-btn');
     pushSlotBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (isAutoSpinHolding) return;
-      isAutoSpinHolding = true;
-      updateSlotUi();
-      executeSingleSlotSpin();
+      didLongPressTrigger = false;
+      clearTimeout(pushHoldTimeout);
+      pushHoldTimeout = setTimeout(() => {
+        didLongPressTrigger = true;
+        if (isAutoSpinActive) {
+          stopAutoSpinMode();
+        } else {
+          startAutoSpinMode();
+        }
+      }, 480);
     });
 
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((evName) => {
       pushSlotBtn.addEventListener(evName, () => {
-        if (isAutoSpinHolding) {
-          stopAutoSpinHold();
+        clearTimeout(pushHoldTimeout);
+        if (!didLongPressTrigger && evName === 'pointerup') {
+          if (!isAutoSpinActive && !isSlotSpinning) {
+            executeSingleSlotSpin();
+          }
         }
       });
     });
 
     // =========================================================================
-    // 🪙 メダル全排出ダーツゲーム
+    // 🪙 メダル全排出ダーツゲーム（🪙5で1本 ／ 中央+35から-7ずつ ／ 外枠-3）
     // =========================================================================
     let dartsAmmo = 0;
     let dartsTotalScore = 0;
-    let dartsEarnedMedals = 0;
+    let dartsNetMedals = 0;
     let dartsAimTimer = null;
     let dartsAngle = 0;
     let dartsCurrentX = 120;
@@ -3095,7 +3188,10 @@
 
       if (ammoBadge) ammoBadge.textContent = `排出ダーツ：${dartsAmmo}本`;
       if (scoreLabel) scoreLabel.textContent = `合計スコア：${dartsTotalScore} pt`;
-      if (rewardLabel) rewardLabel.textContent = `獲得メダル：${dartsEarnedMedals}枚`;
+      if (rewardLabel) {
+        const sign = dartsNetMedals > 0 ? '+' : '';
+        rewardLabel.textContent = `獲得収支：${sign}${dartsNetMedals}枚`;
+      }
       if (throwBtn) throwBtn.disabled = dartsAmmo <= 0;
       if (ejectNowBtn) {
         ejectNowBtn.textContent = `🪙 全メダル排出（現在 ${slotState.medals}枚）`;
@@ -3104,7 +3200,7 @@
 
     function ejectAllMedalsToDarts() {
       if (isSlotSpinning) return;
-      stopAutoSpinHold();
+      stopAutoSpinMode();
       const ejected = slotState.medals;
       if (ejected <= 0 && dartsAmmo <= 0) {
         showToast('排出するメダルがありません（スロットで補充してね！）');
@@ -3113,14 +3209,14 @@
       if (ejected > 0) {
         slotState.medals = 0;
         updateSlotUi();
-        const convertedDarts = Math.max(1, Math.min(15, Math.floor(ejected / 10) || 1));
+        const convertedDarts = Math.max(1, Math.floor(ejected / 5));
         dartsAmmo += convertedDarts;
         dartsTotalScore = 0;
-        dartsEarnedMedals = 0;
+        dartsNetMedals = 0;
         const pinsLayer = document.getElementById('darts-pins-layer');
         if (pinsLayer) pinsLayer.innerHTML = '';
         document.getElementById('darts-status-text').textContent =
-          `🪙 ${ejected}枚すべて排出 → ダーツ ${convertedDarts}本に変換！動く照準に合わせて投げよう！`;
+          `🪙 ${ejected}枚すべて排出 → 🪙5枚で1本換算でダーツ ${convertedDarts}本獲得！`;
         showToast(`🪙 ${ejected}枚をすべて排出してダーツ ${convertedDarts}本を獲得！`);
       }
       updateDartsUi();
@@ -3158,39 +3254,45 @@
       if (dartsAmmo <= 0) return;
       dartsAmmo -= 1;
 
-      // わずかなブレを加えて着弾位置を決定
-      const hitX = Math.max(14, Math.min(226, dartsCurrentX + (Math.random() - 0.5) * 14));
-      const hitY = Math.max(14, Math.min(226, dartsCurrentY + (Math.random() - 0.5) * 14));
+      const hitX = Math.max(10, Math.min(230, dartsCurrentX + (Math.random() - 0.5) * 14));
+      const hitY = Math.max(10, Math.min(230, dartsCurrentY + (Math.random() - 0.5) * 14));
       const dist = Math.hypot(hitX - 120, hitY - 120);
 
-      let pts = 5;
-      let label = 'ボード外周';
-      if (dist <= 9) {
-        pts = 150;
-        label = '🔥 INNER BULL（ど真ん中）！';
+      // 中央 +35 から -7 ずつ（+35 -> +28 -> +21 -> +14 -> +7 -> 0）、外枠は -3
+      let deltaMedals = -3;
+      let pts = 0;
+      let label = '💀 外枠アウト（-3枚）';
+      if (dist <= 11) {
+        deltaMedals = 35;
+        pts = 100;
+        label = '🔥 中央 BULL（+35枚）！';
         launchConfetti(80);
-      } else if (dist <= 20) {
+      } else if (dist <= 26) {
+        deltaMedals = 28;
         pts = 80;
-        label = '✨ OUTER BULL！';
-        launchConfetti(40);
-      } else if (dist <= 38) {
-        pts = 30;
-        label = 'インナーシングル';
-      } else if (dist <= 56) {
-        pts = 50;
-        label = '🎯 TRIPLE RING！';
+        label = '✨ 第1リング（+28枚）！';
+        launchConfetti(45);
+      } else if (dist <= 44) {
+        deltaMedals = 21;
+        pts = 60;
+        label = '🎯 第2リング（+21枚）';
+      } else if (dist <= 62) {
+        deltaMedals = 14;
+        pts = 40;
+        label = '🎯 第3リング（+14枚）';
       } else if (dist <= 80) {
-        pts = 15;
-        label = 'アウターシングル';
+        deltaMedals = 7;
+        pts = 20;
+        label = '第4リング（+7枚）';
       } else if (dist <= 98) {
-        pts = 25;
-        label = 'DOUBLE RING！';
+        deltaMedals = 0;
+        pts = 10;
+        label = '第5リング（±0枚）';
       }
 
-      const wonMedals = Math.max(2, Math.round(pts / 3));
       dartsTotalScore += pts;
-      dartsEarnedMedals += wonMedals;
-      slotState.medals += wonMedals;
+      dartsNetMedals += deltaMedals;
+      slotState.medals = Math.max(0, slotState.medals + deltaMedals);
       updateSlotUi();
 
       const pinsLayer = document.getElementById('darts-pins-layer');
@@ -3203,8 +3305,9 @@
         pinsLayer.appendChild(pin);
       }
 
+      const deltaText = deltaMedals >= 0 ? `+${deltaMedals}枚` : `${deltaMedals}枚`;
       document.getElementById('darts-status-text').textContent =
-        `${label}（+${pts}pt ／ メダル +${wonMedals}枚獲得！）`;
+        `${label}（メダル ${deltaText} ／ 現在手持ち 🪙${slotState.medals}枚）`;
       updateDartsUi();
     });
 
