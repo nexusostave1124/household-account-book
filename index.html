@@ -3099,8 +3099,14 @@
       return 'gold';
     }
 
-    function rollKakuhenSpins() {
-      return Math.random() < 0.5 ? 75 : 125;
+    function getKakuhenSpinsByOutcome(modeAtSpin, outcomeTier) {
+      if (modeAtSpin === 'kakuhen') {
+        return 125;
+      }
+      if (outcomeTier === 'red' || outcomeTier === 'gold') {
+        return 125;
+      }
+      return 75;
     }
 
     function styleSlotReelElement(el, num, mode) {
@@ -3423,7 +3429,7 @@
         const payoutSet = modeAtSpin === 'kakuhen' ? PAYOUT_TABLE.kakuhen : PAYOUT_TABLE.normalOrJitan;
         const winMedals = tier === 'gold' ? payoutSet.gold : tier === 'blue' ? payoutSet.blue : payoutSet.red;
         const tierLabel = tier === 'gold' ? '金図柄' : tier === 'blue' ? '青図柄' : '赤図柄';
-        const nextKakuhenSpins = rollKakuhenSpins();
+        const nextKakuhenSpins = getKakuhenSpinsByOutcome(modeAtSpin, tier);
 
         slotState.medals += winMedals;
         slotState.mode = 'kakuhen';
@@ -3516,7 +3522,7 @@
             isSlotSpinning = false;
             const payoutSet = currentMode === 'kakuhen' ? PAYOUT_TABLE.kakuhen : PAYOUT_TABLE.normalOrJitan;
             const winMedals = payoutSet.tokuzu;
-            const nextKakuhenSpins = rollKakuhenSpins();
+            const nextKakuhenSpins = getKakuhenSpinsByOutcome(currentMode, 'tokuzu');
             slotState.medals += winMedals;
             slotState.mode = 'kakuhen';
             slotState.remaining = nextKakuhenSpins;
