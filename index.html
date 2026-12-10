@@ -176,58 +176,61 @@
       border-color: rgba(110, 231, 183, 0.9);
     }
     .clock-box-yellow {
-      box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
-      border-color: rgba(253, 224, 71, 0.95);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.34);
+      border-color: rgba(252, 211, 77, 0.95);
     }
-    /* アプリ全体テーマカラー（白・黒・青・赤・緑・黄色） */
-    body.app-theme-white {
-      background-color: #faf8f5;
-      color: #1c1917;
-    }
-    body.app-theme-black {
-      background-color: #18181b;
-      color: #f4f4f5;
-    }
-    body.app-theme-black header {
-      background-color: rgba(24, 24, 27, 0.92);
-      border-color: #3f3f46;
-    }
-    body.app-theme-black header h1 {
-      color: #fafafa;
-    }
-    body.app-theme-black section,
-    body.app-theme-black #header-dropdown-menu,
-    body.app-theme-black #app-switcher-menu {
-      background-color: rgba(39, 39, 42, 0.96);
-      border-color: #52525b;
-      color: #f4f4f5;
-    }
-    body.app-theme-black .text-stone-900,
-    body.app-theme-black .text-stone-950,
-    body.app-theme-black .text-stone-800 {
-      color: #fafafa !important;
-    }
-    body.app-theme-black .text-stone-700,
-    body.app-theme-black .text-stone-600,
-    body.app-theme-black .text-stone-500 {
-      color: #d4d4d8 !important;
-    }
-    body.app-theme-black .bg-stone-50,
-    body.app-theme-black .bg-stone-50\/90,
-    body.app-theme-black .bg-stone-50\/70,
-    body.app-theme-black .bg-stone-100,
-    body.app-theme-black .bg-white,
-    body.app-theme-black .bg-white\/95 {
-      background-color: #27272a !important;
-      border-color: #52525b !important;
-    }
-    /* スマスロット図柄枠（元の落ち着いた枠色＋枠いっぱいに特大図柄） */
+    /* スマスロット図柄枠（元の落ち着いた枠色＋確変薄赤・時短薄青＋枠いっぱいに特大図柄） */
     .smaslot-reel-cell {
       background-color: #faf8f5 !important;
       border: 2px solid #d6d3d1 !important;
       box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.12) !important;
       line-height: 1 !important;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+      transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.15s ease;
+    }
+    .smaslot-reel-cell.reel-frame-kakuhen {
+      background-color: #ffe4e6 !important;
+      border-color: #fda4af !important;
+    }
+    .smaslot-reel-cell.reel-frame-jitan {
+      background-color: #e0f2fe !important;
+      border-color: #7dd3fc !important;
+    }
+    /* スロット全体枠のリーチ発光エフェクト */
+    @keyframes frameRainbowGlow {
+      0% { border-color: #ef4444; box-shadow: 0 0 24px rgba(239, 68, 68, 0.85), inset 0 0 14px rgba(239, 68, 68, 0.45); }
+      20% { border-color: #f59e0b; box-shadow: 0 0 24px rgba(245, 158, 11, 0.85), inset 0 0 14px rgba(245, 158, 11, 0.45); }
+      40% { border-color: #10b981; box-shadow: 0 0 24px rgba(16, 185, 129, 0.85), inset 0 0 14px rgba(16, 185, 129, 0.45); }
+      60% { border-color: #3b82f6; box-shadow: 0 0 24px rgba(59, 130, 246, 0.85), inset 0 0 14px rgba(59, 130, 246, 0.45); }
+      80% { border-color: #a855f7; box-shadow: 0 0 24px rgba(168, 85, 247, 0.85), inset 0 0 14px rgba(168, 85, 247, 0.45); }
+      100% { border-color: #ef4444; box-shadow: 0 0 24px rgba(239, 68, 68, 0.85), inset 0 0 14px rgba(239, 68, 68, 0.45); }
+    }
+    .slot-cabinet-glow-blue {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), inset 0 0 14px rgba(56, 189, 248, 0.35) !important;
+    }
+    .slot-cabinet-glow-green {
+      border-color: #34d399 !important;
+      box-shadow: 0 0 22px rgba(52, 211, 153, 0.85), inset 0 0 14px rgba(52, 211, 153, 0.35) !important;
+    }
+    .slot-cabinet-glow-red {
+      border-color: #f43f5e !important;
+      box-shadow: 0 0 26px rgba(244, 63, 94, 0.9), inset 0 0 16px rgba(244, 63, 94, 0.42) !important;
+    }
+    .slot-cabinet-glow-gold {
+      border-color: #fbbf24 !important;
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.95), inset 0 0 18px rgba(251, 191, 36, 0.48) !important;
+    }
+    .slot-cabinet-glow-rainbow {
+      animation: frameRainbowGlow 0.9s linear infinite !important;
+    }
+    /* 当落ボタン高速点滅エフェクト */
+    @keyframes btnFastFlash {
+      0%, 100% { filter: brightness(1); transform: scale(1); }
+      50% { filter: brightness(1.45); transform: scale(1.04); }
+    }
+    .slot-btn-flash {
+      animation: btnFastFlash 0.35s ease-in-out infinite;
     }
     body.app-theme-black input,
     body.app-theme-black select,
@@ -1902,7 +1905,7 @@
       </div>
 
       <!-- パネル1: スマスロット本体（拡張リール＆PUSH長押しオートトグル対応） -->
-      <div id="fun-panel-slot" class="rounded-2xl border-2 border-amber-400/90 bg-gradient-to-b from-stone-900 via-stone-800 to-stone-900 p-4 text-center space-y-3 shadow-md">
+      <div id="fun-panel-slot" class="rounded-2xl border-4 border-amber-400/90 bg-gradient-to-b from-stone-900 via-stone-800 to-stone-900 p-4 text-center space-y-3 shadow-md transition-all duration-200">
         <div class="flex items-center justify-between gap-1 text-[11px] font-bold px-0.5">
           <span class="text-amber-300 tracking-wide">✨ スマスロット ✨</span>
           <span id="slot-mode-badge" class="px-2 py-0.5 rounded-full bg-stone-700 border border-stone-500 text-stone-100 tabular-nums">
@@ -1959,6 +1962,9 @@
             ＋50枚
           </button>
         </div>
+
+        <!-- リーチ予告・当落チャンス表示バー（通常時は非表示・リーチ時のみ出現） -->
+        <div id="slot-reach-cue-bar" class="hidden flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-extrabold py-1.5 px-2.5 rounded-xl bg-stone-950/90 border border-stone-700 text-amber-200 tabular-nums"></div>
 
         <!-- 全メダル排出してダーツへ移動ボタン -->
         <button
@@ -2883,6 +2889,7 @@
     let isRespinWaitingPush = false;
     let pendingReachResolve = null;
     let pendingRespinResolve = null;
+    let currentReachCue = null; // { frameGlow, btnAction, btnStyle, mashCount, mashTarget, holdTimer }
     let isAutoSpinActive = false;
     let autoSpinTimer = null;
     let pushHoldTimeout = null;
@@ -2998,8 +3005,15 @@
       el.classList.remove(
         'text-blue-600',
         'text-rose-600',
-        'text-amber-500'
+        'text-amber-500',
+        'reel-frame-kakuhen',
+        'reel-frame-jitan'
       );
+      if (mode === 'kakuhen') {
+        el.classList.add('reel-frame-kakuhen');
+      } else if (mode === 'jitan') {
+        el.classList.add('reel-frame-jitan');
+      }
       if (tier === 'gold') {
         el.classList.add('text-amber-500');
       } else if (tier === 'blue') {
@@ -3007,6 +3021,111 @@
       } else {
         el.classList.add('text-rose-600');
       }
+    }
+
+    function applyCabinetGlow(glowKey) {
+      const panelEl = document.getElementById('fun-panel-slot');
+      if (!panelEl) return;
+      panelEl.classList.remove(
+        'slot-cabinet-glow-blue',
+        'slot-cabinet-glow-green',
+        'slot-cabinet-glow-red',
+        'slot-cabinet-glow-gold',
+        'slot-cabinet-glow-rainbow'
+      );
+      if (glowKey && glowKey !== 'none') {
+        panelEl.classList.add(`slot-cabinet-glow-${glowKey}`);
+      }
+    }
+
+    function rollReachCueByOutcome(isHit, isSevenReach) {
+      // 7テンパイは当たり濃厚なので常に激アツ・濃厚演出
+      if (isSevenReach) {
+        return {
+          frameGlow: 'rainbow',
+          frameLabel: '🌈 虹枠発光（100.0%）',
+          btnAction: 'push',
+          btnActionLabel: 'PUSH',
+          btnStyle: 'deka',
+          btnStyleLabel: '💥 ボタンデカ（100.0%）',
+          mashCount: 0,
+          mashTarget: 1
+        };
+      }
+
+      // 1. スロット全体枠の発光抽選（青:36.4% / 緑:51.8% / 赤:79.8% / 金:95.3% / 虹:100.0%）
+      const frameCandidates = isHit
+        ? [
+            { key: 'none', weight: 12, label: '' },
+            { key: 'blue', weight: 18, label: '🔵 青枠発光（36.4%）' },
+            { key: 'green', weight: 22, label: '🟢 緑枠発光（51.8%）' },
+            { key: 'red', weight: 25, label: '🔴 赤枠発光（79.8%）' },
+            { key: 'gold', weight: 15, label: '🟡 金枠発光（95.3%）' },
+            { key: 'rainbow', weight: 8, label: '🌈 虹枠発光（100.0%）' }
+          ]
+        : [
+            { key: 'none', weight: 52, label: '' },
+            { key: 'blue', weight: 26, label: '🔵 青枠発光（36.4%）' },
+            { key: 'green', weight: 16, label: '🟢 緑枠発光（51.8%）' },
+            { key: 'red', weight: 5, label: '🔴 赤枠発光（79.8%）' },
+            { key: 'gold', weight: 1, label: '🟡 金枠発光（95.3%）' }
+          ];
+
+      function pickWeighted(list) {
+        const total = list.reduce((s, item) => s + item.weight, 0);
+        let r = Math.random() * total;
+        for (const item of list) {
+          r -= item.weight;
+          if (r <= 0) return item;
+        }
+        return list[0];
+      }
+
+      const chosenFrame = pickWeighted(frameCandidates);
+
+      // 2. ボタン仕様抽選（PUSH:25.6% / 連打！:56.2% / 長押し！:79.4%）
+      const actionCandidates = isHit
+        ? [
+            { key: 'push', weight: 32, label: 'PUSH' },
+            { key: 'mash', weight: 36, label: '連打！' },
+            { key: 'hold', weight: 32, label: '長押し！' }
+          ]
+        : [
+            { key: 'push', weight: 64, label: 'PUSH' },
+            { key: 'mash', weight: 26, label: '連打！' },
+            { key: 'hold', weight: 10, label: '長押し！' }
+          ];
+      const chosenAction = pickWeighted(actionCandidates);
+
+      // 3. ボタン色・サイズ抽選（デフォルト:48.3% / 赤:58.6% / 赤+点滅:76.8% / 金:84.6% / 金+点滅:96.3% / ボタンデカ:100.0%）
+      const styleCandidates = isHit
+        ? [
+            { key: 'default', weight: 16, label: '' },
+            { key: 'red', weight: 20, label: '🔴 赤ボタン（58.6%）' },
+            { key: 'red_flash', weight: 22, label: '🔴⚡ 赤+点滅（76.8%）' },
+            { key: 'gold', weight: 18, label: '🟡 金ボタン（84.6%）' },
+            { key: 'gold_flash', weight: 14, label: '🟡⚡ 金+点滅（96.3%）' },
+            { key: 'deka', weight: 10, label: '💥 ボタンデカ（100.0%）' }
+          ]
+        : [
+            { key: 'default', weight: 56, label: '' },
+            { key: 'red', weight: 24, label: '🔴 赤ボタン（58.6%）' },
+            { key: 'red_flash', weight: 11, label: '🔴⚡ 赤+点滅（76.8%）' },
+            { key: 'gold', weight: 7, label: '🟡 金ボタン（84.6%）' },
+            { key: 'gold_flash', weight: 2, label: '🟡⚡ 金+点滅（96.3%）' }
+          ];
+      const chosenStyle = pickWeighted(styleCandidates);
+
+      return {
+        frameGlow: chosenFrame.key,
+        frameLabel: chosenFrame.label,
+        btnAction: chosenAction.key,
+        btnActionLabel: chosenAction.label,
+        btnStyle: chosenStyle.key,
+        btnStyleLabel: chosenStyle.label,
+        mashCount: 0,
+        mashTarget: 5
+      };
     }
 
     function isTokuzuMatch(nums) {
@@ -3073,16 +3192,67 @@
       }
 
       // 2. 独立した「PUSHボタン」（リーチ当落決定＆青図柄再抽選専用）
+      const cueBar = document.getElementById('slot-reach-cue-bar');
       if (actionPushBtn) {
         const isPushReady = isReachWaitingPush || isRespinWaitingPush;
         actionPushBtn.disabled = !isPushReady;
-        actionPushBtn.textContent = 'PUSH';
+
         if (isRespinWaitingPush) {
-          actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 text-white border-2 border-amber-200 ring-2 ring-amber-300/70 animate-pulse active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
-        } else if (isReachWaitingPush) {
-          actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-rose-600 via-red-500 to-amber-400 text-white border-2 border-amber-200 ring-2 ring-rose-400/70 animate-pulse active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+          applyCabinetGlow('gold');
+          actionPushBtn.textContent = 'PUSH';
+          actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 text-white border-2 border-amber-200 ring-2 ring-amber-300/70 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+          if (cueBar) {
+            cueBar.innerHTML = '<span>⚡ 再抽選チャンス！ボタンを押せ！</span>';
+            cueBar.classList.remove('hidden');
+          }
+        } else if (isReachWaitingPush && currentReachCue) {
+          applyCabinetGlow(currentReachCue.frameGlow);
+
+          // ボタンテキスト（PUSH / 連打！(残数) / 長押し！）
+          if (currentReachCue.btnAction === 'mash') {
+            const rem = Math.max(1, currentReachCue.mashTarget - currentReachCue.mashCount);
+            actionPushBtn.textContent = `連打！(${rem})`;
+          } else if (currentReachCue.btnAction === 'hold') {
+            actionPushBtn.textContent = '長押し！';
+          } else {
+            actionPushBtn.textContent = 'PUSH';
+          }
+
+          // ボタン色・サイズスタイル（デフォルト / 赤 / 赤+点滅 / 金 / 金+点滅 / ボタンデカ）
+          const st = currentReachCue.btnStyle;
+          if (st === 'deka') {
+            actionPushBtn.className = 'w-36 sm:w-44 py-4 px-4 rounded-2xl text-lg sm:text-xl font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-rose-500 text-stone-950 border-4 border-white ring-4 ring-amber-300 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-2xl select-none touch-none';
+          } else if (st === 'gold_flash') {
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 border-2 border-white ring-2 ring-amber-300 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+          } else if (st === 'gold') {
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 border-2 border-amber-100 ring-2 ring-amber-400/70 active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+          } else if (st === 'red_flash') {
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-rose-600 via-red-500 to-rose-600 text-white border-2 border-amber-200 ring-2 ring-rose-400 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+          } else if (st === 'red') {
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-rose-600 to-red-600 text-white border-2 border-rose-200 ring-2 ring-rose-400/70 active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+          } else {
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-stone-700 text-white border-2 border-stone-300 ring-2 ring-stone-400/60 active:scale-90 transition-all cursor-pointer shadow-md select-none touch-none';
+          }
+
+          if (cueBar) {
+            const actionExpectLabel =
+              currentReachCue.btnAction === 'hold'
+                ? '🔥 長押し！（79.4%）'
+                : currentReachCue.btnAction === 'mash'
+                ? '⚡ 連打！（56.2%）'
+                : 'PUSH（25.6%）';
+            const cues = [currentReachCue.frameLabel, actionExpectLabel, currentReachCue.btnStyleLabel].filter(Boolean);
+            cueBar.innerHTML = cues.map((c) => `<span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-700">${c}</span>`).join('');
+            cueBar.classList.remove('hidden');
+          }
         } else {
+          applyCabinetGlow('none');
+          actionPushBtn.textContent = 'PUSH';
           actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-stone-800 border-2 border-stone-600 text-stone-500 transition-all select-none touch-none disabled:opacity-45 disabled:pointer-events-none';
+          if (cueBar) {
+            cueBar.classList.add('hidden');
+            cueBar.innerHTML = '';
+          }
         }
       }
 
@@ -3125,6 +3295,7 @@
       isRespinWaitingPush = false;
       pendingReachResolve = null;
       pendingRespinResolve = null;
+      currentReachCue = null;
       slotState.medals -= cost;
       slotState.totalSpins += 1;
       slotState.spinsSinceHit += 1;
@@ -3262,6 +3433,8 @@
 
         isReachWaitingPush = false;
         pendingReachResolve = null;
+        currentReachCue = null;
+        applyCabinetGlow('none');
 
         if (hitType) {
           slotState.hitCount += 1;
@@ -3345,6 +3518,7 @@
             styleSlotReelElement(reelEls[1], stepNum, currentMode);
           }, 28);
 
+          currentReachCue = rollReachCueByOutcome(Boolean(hitType), reachNum === 7);
           isReachWaitingPush = true;
           pendingReachResolve = finalizeCenterReelAndJudge;
           updateSlotUi();
@@ -3376,18 +3550,17 @@
       }
       updateSlotUi();
       if (wasActive) {
-        showToast('⏹️ オートOFFにしました');
+        showToast('オートをOFFにしました');
       }
     }
 
-    // 1. 「回すボタン」（通常回転＆長押しオートON/OFF専用）
+    // 1. 「回すボタン」（単押しで1回転・長押しでオートON/OFFトグル）
     const spinSlotBtn = document.getElementById('spin-slot-btn');
     spinSlotBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (isReachWaitingPush || isRespinWaitingPush) return;
       didLongPressTrigger = false;
       clearTimeout(pushHoldTimeout);
-
       pushHoldTimeout = setTimeout(() => {
         didLongPressTrigger = true;
         if (isAutoSpinActive) {
@@ -3401,16 +3574,25 @@
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((evName) => {
       spinSlotBtn.addEventListener(evName, () => {
         clearTimeout(pushHoldTimeout);
-        if (!didLongPressTrigger && evName === 'pointerup') {
-          if (!isAutoSpinActive && !isSlotSpinning && !isReachWaitingPush && !isRespinWaitingPush) {
-            executeSingleSlotSpin();
-          }
-        }
       });
     });
 
-    // 2. 独立した「PUSHボタン」（リーチ当落決定＆青図柄再抽選専用）
+    spinSlotBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (didLongPressTrigger) {
+        didLongPressTrigger = false;
+        return;
+      }
+      if (isReachWaitingPush || isRespinWaitingPush) return;
+      if (!isAutoSpinActive && !isSlotSpinning) {
+        executeSingleSlotSpin();
+      }
+    });
+
+    // 2. 独立した「PUSHボタン」（リーチ当落決定＆青図柄再抽選専用：PUSH / 連打！ / 長押し！対応）
     const actionPushBtn = document.getElementById('slot-action-push-btn');
+    let actionHoldTimer = null;
+
     actionPushBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (isRespinWaitingPush && typeof pendingRespinResolve === 'function') {
@@ -3420,9 +3602,40 @@
       }
       if (isReachWaitingPush && typeof pendingReachResolve === 'function') {
         clearTimeout(autoSpinTimer);
+        if (currentReachCue && currentReachCue.btnAction === 'mash') {
+          currentReachCue.mashCount += 1;
+          if (currentReachCue.mashCount >= currentReachCue.mashTarget) {
+            pendingReachResolve();
+          } else {
+            updateSlotUi();
+          }
+          return;
+        }
+        if (currentReachCue && currentReachCue.btnAction === 'hold') {
+          actionPushBtn.textContent = 'チャージ中...';
+          clearTimeout(actionHoldTimer);
+          actionHoldTimer = setTimeout(() => {
+            if (isReachWaitingPush && typeof pendingReachResolve === 'function') {
+              pendingReachResolve();
+            }
+          }, 550);
+          return;
+        }
+        // デフォルト PUSH
         pendingReachResolve();
-        return;
       }
+    });
+
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((evName) => {
+      actionPushBtn.addEventListener(evName, () => {
+        if (actionHoldTimer) {
+          clearTimeout(actionHoldTimer);
+          actionHoldTimer = null;
+          if (isReachWaitingPush && currentReachCue && currentReachCue.btnAction === 'hold') {
+            actionPushBtn.textContent = '長押し！';
+          }
+        }
+      });
     });
 
     // =========================================================================
