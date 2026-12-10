@@ -235,6 +235,10 @@
       animation: btnFastFlash 0.35s ease-in-out infinite;
     }
     /* アプリ全体カラーテーマ（6色） */
+    body.app-theme-white {
+      background-color: #faf8f5;
+      color: #1c1917;
+    }
     body.app-theme-black {
       background-color: #18181b;
     }
@@ -2016,7 +2020,8 @@
           <div>・確変突入率100.0% ／ 特図大当り：出目が 1・3・5 または 3・7・9（順不同）</div>
           <div>・通常/時短（3枚/時短1枚）：特図+3 / 青+5 / 赤+20 / 金+30</div>
           <div>・確変中（1回転1枚）：特図+15 / 青+30 / 赤+50 / 金+80</div>
-          <div>・激アツ：3図柄(90.3%) / 7図柄(大当り濃厚) / 9図柄(赤以上で86.7%)</div>
+          <div>・色分け：通常(青2,4,6,8/赤1,3,5,9/金7) ／ 時短(青2,6,8/赤1,3,4,5,9/金7) ／ 確変(青2,6/赤1,4,5,8,9/金3,7)</div>
+          <div>・激アツ：1(ボタン赤以上で激アツ) / 3(リーチ時点で激アツ) / 5(枠赤以上で激アツ) / 7(リーチで大当り濃厚100%) / 9(全演出赤以上で激アツ)</div>
         </div>
       </div>
 
@@ -2926,6 +2931,53 @@
       rainbow: 1.000
     };
 
+    // モード別の図柄色分け定義（1〜9）
+    const SYMBOL_COLOR_MAP = {
+      normal: {
+        blue: [2, 4, 6, 8],
+        red: [1, 3, 5, 9],
+        gold: [7]
+      },
+      jitan: {
+        blue: [2, 6, 8],
+        red: [1, 3, 4, 5, 9],
+        gold: [7]
+      },
+      kakuhen: {
+        blue: [2, 6],
+        red: [1, 4, 5, 8, 9],
+        gold: [3, 7]
+      }
+    };
+
+    function isRedOrAboveFrame(cue) {
+      if (!cue) return false;
+      return ['red', 'gold', 'rainbow'].includes(cue.frameGlow);
+    }
+
+    function isRedOrAboveButton(cue) {
+      if (!cue) return false;
+      return ['red', 'red_mash', 'gold', 'gold_hold', 'deka', 'rainbow'].includes(cue.btnStyle);
+    }
+
+    // 1・3・5・7・9図柄ごとの激アツ条件定義
+    const HOT_SYMBOL_RULES = {
+      1: { label: 'ボタンが赤以上で激アツ', check: (cue) => isRedOrAboveButton(cue) },
+      3: { label: 'リーチ時点で激アツ', check: () => true },
+      5: { label: '枠が赤以上で激アツ', check: (cue) => isRedOrAboveFrame(cue) },
+      7: { label: 'リーチ時点で大当り濃厚（100.0%）', guaranteeHit: true, check: () => true },
+      9: { label: '全ての演出が赤以上で激アツ', check: (cue) => isRedOrAboveFrame(cue) && isRedOrAboveButton(cue) }
+    };
+
+    function evaluateHotSymbolState(reachNum, cue) {
+      const rule = HOT_SYMBOL_RULES[reachNum];
+      if (!rule) return { isHot: false, label: '' };
+      return {
+        isHot: Boolean(rule.check(cue)),
+        label: rule.label
+      };
+    }
+
     let slotState = {
       medals: 100,
       mode: 'normal',
@@ -3027,9 +3079,12 @@
     }
 
     function getSymbolColorTier(num, mode) {
-      if (num === 7) return 'gold';
-      if (num === 2 || num === 4 || num === 6 || num === 8) return 'blue';
-      return 'red';
+      const activeMode = mode || (slotState && slotState.mode) || 'normal';
+      const table = SYMBOL_COLOR_MAP[activeMode] || SYMBOL_COLOR_MAP.normal;
+      if (table.gold && table.gold.includes(num)) return 'gold';
+      if (table.blue && table.blue.includes(num)) return 'blue';
+      if (table.red && table.red.includes(num)) return 'red';
+      return num === 7 ? 'gold' : num % 2 === 0 ? 'blue' : 'red';
     }
 
     function pickHitTierByMode(mode) {
@@ -3089,17 +3144,22 @@
     }
 
     function rollReachCueByOutcome(isHit, reachNum) {
-      if (reachNum === 7 && isHit) {
+      const rule = HOT_SYMBOL_RULES[reachNum];
+      const effectiveHit = Boolean(isHit || (rule && rule.guaranteeHit));
+
+      if (reachNum === 7 && effectiveHit) {
         return {
           frameGlow: 'rainbow',
           btnAction: 'push',
           btnStyle: 'rainbow',
           mashCount: 0,
-          mashTarget: 1
+          mashTarget: 1,
+          isHot: true,
+          hotLabel: rule ? rule.label : 'リーチ時点で大当り濃厚（100.0%）'
         };
       }
 
-      const frameCandidates = isHit
+      const frameCandidates = effectiveHit
         ? [
             { key: 'none', weight: FRAME_EXPECTANCY.none * 100 },
             { key: 'blue', weight: FRAME_EXPECTANCY.blue * 100 },
@@ -3128,7 +3188,7 @@
 
       const chosenFrame = pickWeighted(frameCandidates);
 
-      const actionStyleCandidates = isHit
+      const actionStyleCandidates = effectiveHit
         ? [
             { action: 'push', style: 'default', weight: BUTTON_EXPECTANCY.default * 100 },
             { action: 'mash', style: 'mash', weight: BUTTON_EXPECTANCY.mash * 100 },
@@ -3151,13 +3211,17 @@
 
       const chosenBtn = pickWeighted(actionStyleCandidates);
 
-      return {
+      const cue = {
         frameGlow: chosenFrame.key,
         btnAction: chosenBtn.action,
         btnStyle: chosenBtn.style,
         mashCount: 0,
         mashTarget: 5
       };
+      const evalHot = evaluateHotSymbolState(reachNum, cue);
+      cue.isHot = evalHot.isHot;
+      cue.hotLabel = evalHot.label;
+      return cue;
     }
 
     function isTokuzuMatch(nums) {
@@ -3310,12 +3374,8 @@
       let hitType = null;
 
       if (isZukaraHit) {
-        const poolByTier = {
-          blue: [2, 4, 6, 8],
-          red: [1, 3, 5, 9],
-          gold: [7]
-        };
-        const candidates = poolByTier[rolledTier] || SMASLOT_NUMBERS;
+        const modeColors = SYMBOL_COLOR_MAP[currentMode] || SYMBOL_COLOR_MAP.normal;
+        const candidates = modeColors[rolledTier] || SMASLOT_NUMBERS;
         const hitNum = candidates[Math.floor(Math.random() * candidates.length)];
         finalNums = [hitNum, hitNum, hitNum];
         hitType = 'zukara';
@@ -3324,10 +3384,20 @@
         finalNums = baseSet.sort(() => Math.random() - 0.5);
         hitType = 'tokuzu';
       } else if (isZukaraReach) {
-        const reachRoll = Math.random();
-        const reachNum = reachRoll < 0.12 ? 3 : reachRoll < 0.22 ? 9 : SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
+        const hotPool = [1, 3, 5, 7, 9];
+        const reachNum = Math.random() < 0.45
+          ? hotPool[Math.floor(Math.random() * hotPool.length)]
+          : SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
         const missCenter = getAdjacentReachMissNumber(reachNum);
         finalNums = [reachNum, missCenter, reachNum];
+        const previewCue = rollReachCueByOutcome(false, reachNum);
+        if (HOT_SYMBOL_RULES[reachNum] && HOT_SYMBOL_RULES[reachNum].guaranteeHit) {
+          hitType = 'zukara';
+          finalNums = [reachNum, reachNum, reachNum];
+        } else if (previewCue.isHot && Math.random() < 0.65) {
+          hitType = 'zukara';
+          finalNums = [reachNum, reachNum, reachNum];
+        }
       } else {
         let n0 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
         let n2 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
@@ -3388,7 +3458,9 @@
 
         setTimeout(() => {
           const redPool = SMASLOT_NUMBERS.filter((n) => getSymbolColorTier(n, modeAtSpin) === 'red');
-          const respinChoices = [blueNum, ...redPool];
+          const goldPool = SMASLOT_NUMBERS.filter((n) => getSymbolColorTier(n, modeAtSpin) === 'gold');
+          const promotePool = [...redPool, ...goldPool];
+          const respinChoices = [blueNum, ...promotePool];
 
           const respinIntervals = reelEls.map((el, idx) => {
             el.classList.add('scale-105');
@@ -3406,9 +3478,9 @@
             reelEls.forEach((el) => el.classList.remove('scale-105'));
 
             const promoteRate = BLUE_PROMOTE_RATES[modeAtSpin] ?? BLUE_PROMOTE_RATES.normal;
-            const isPromoted = redPool.length > 0 && Math.random() < promoteRate;
+            const isPromoted = promotePool.length > 0 && Math.random() < promoteRate;
             const finalHitNum = isPromoted
-              ? redPool[Math.floor(Math.random() * redPool.length)]
+              ? promotePool[Math.floor(Math.random() * promotePool.length)]
               : blueNum;
 
             reelEls.forEach((el) => styleSlotReelElement(el, finalHitNum, modeAtSpin));
@@ -3506,6 +3578,9 @@
           }, 28);
 
           currentReachCue = rollReachCueByOutcome(Boolean(hitType), reachNum);
+          if (currentReachCue.isHot && currentReachCue.hotLabel) {
+            showToast(`🔥 激アツ演出発生！${reachNum}図柄：${currentReachCue.hotLabel}`);
+          }
           isReachWaitingPush = true;
           pendingReachResolve = finalizeCenterReelAndJudge;
           updateSlotUi();
@@ -4592,20 +4667,20 @@
         document.getElementById('preset-modal-title').textContent = 'ワンタップボタンを変更';
         presetCatSelect.value = targetPreset.categoryKey;
         presetItemInput.value = targetPreset.itemName;
-        presetAmountInput.value = String(targetPreset.amount);
+        presetAmountInput.value = targetPreset.amount;
         presetMemoInput.value = targetPreset.memo || '';
       } else {
         editingPresetId = null;
         document.getElementById('preset-modal-title').textContent = 'ワンタップボタンを追加';
         presetCatSelect.value = 'free_and_social';
         presetItemInput.value = '';
-        presetAmountInput.value = '500';
+        presetAmountInput.value = 500;
         presetMemoInput.value = '';
       }
 
       presetModal.classList.remove('hidden');
       presetModal.classList.add('flex');
-      setTimeout(() => presetItemInput.focus(), 40);
+      setTimeout(() => presetItemInput.focus(), 50);
     }
 
     function closePresetModal() {
@@ -4615,34 +4690,30 @@
     }
 
     document.getElementById('open-add-preset-btn').addEventListener('click', () => openPresetModal(null));
-    document.getElementById('close-preset-modal-btn').addEventListener('click', closePresetModal);
-    document.getElementById('cancel-preset-modal-btn').addEventListener('click', closePresetModal);
-
     document.getElementById('toggle-edit-presets-btn').addEventListener('click', () => {
       isEditingPresets = !isEditingPresets;
       renderQuickPresets();
     });
+    document.getElementById('close-preset-modal-btn').addEventListener('click', closePresetModal);
+    document.getElementById('cancel-preset-modal-btn').addEventListener('click', closePresetModal);
 
     presetForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const itemName = presetItemInput.value.trim();
-      const amount = Math.max(1, Number(presetAmountInput.value) || 0);
       const categoryKey = presetCatSelect.value;
+      const itemName = presetItemInput.value.trim();
+      const amount = Math.max(1, Math.round(Number(presetAmountInput.value) || 0));
       const memo = presetMemoInput.value.trim();
       if (!itemName) return;
 
       if (editingPresetId) {
-        const target = state.quickPresets.find((p) => p.id === editingPresetId);
-        if (target) {
-          target.categoryKey = categoryKey;
-          target.itemName = itemName;
-          target.amount = amount;
-          target.memo = memo;
+        const idx = state.quickPresets.findIndex((p) => p.id === editingPresetId);
+        if (idx !== -1) {
+          state.quickPresets[idx] = { ...state.quickPresets[idx], categoryKey, itemName, amount, memo };
         }
         showToast(`ワンタップ「${itemName}」を変更しました`);
       } else {
         state.quickPresets.push({
-          id: `qp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: `qp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
           categoryKey,
           itemName,
           amount,
@@ -4651,15 +4722,15 @@
         showToast(`ワンタップ「${itemName}」を追加しました`);
       }
 
-      closePresetModal();
       renderQuickPresets();
       saveState();
+      closePresetModal();
     });
 
     function syncLedgerFormOptions() {
       const catSelect = document.getElementById('entry-category');
       const datalist = document.getElementById('entry-item-suggestions');
-      const currentVal = catSelect.value;
+      const prevCat = catSelect.value;
 
       catSelect.innerHTML = '';
       datalist.innerHTML = '';
@@ -4677,78 +4748,76 @@
         });
       });
 
-      if (currentVal && state.categories.some((c) => c.key === currentVal)) {
-        catSelect.value = currentVal;
+      if (prevCat && state.categories.some((c) => c.key === prevCat)) {
+        catSelect.value = prevCat;
       } else {
         catSelect.value = 'free_and_social';
       }
     }
 
     function addLedgerEntry({ date, time, categoryKey, itemName, amount, memo, source }) {
-      const monthKey = date && date.length >= 7 ? date.slice(0, 7) : state.selectedMonth;
-      const entries = getMonthEntries(monthKey);
-      entries.unshift({
-        id: `entry_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        date: date || `${monthKey}-01`,
-        time: time || getCurrentTimeString(),
+      const targetMonth = /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : state.selectedMonth;
+      const entries = getMonthEntries(targetMonth);
+      const validTime = typeof time === 'string' && /^\d{2}:\d{2}$/.test(time) ? time : getCurrentTimeString();
+      entries.push({
+        id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        date,
+        time: validTime,
         createdAt: Date.now(),
-        categoryKey: categoryKey || 'free_and_social',
+        categoryKey,
         itemName: itemName.trim(),
-        amount: Math.max(0, Number(amount) || 0),
+        amount: Math.max(0, Math.round(Number(amount) || 0)),
         memo: (memo || '').trim(),
         source: source || '手入力',
         synced: false
       });
 
-      if (monthKey !== state.selectedMonth) {
-        state.selectedMonth = monthKey;
-        document.getElementById('ledger-month-picker').value = monthKey;
+      if (targetMonth !== state.selectedMonth) {
+        state.selectedMonth = targetMonth;
+        document.getElementById('ledger-month-picker').value = targetMonth;
       }
 
       saveState();
-      renderLedgerView();
+      if (state.activeTab === 'ledger') {
+        renderLedgerView();
+      }
     }
 
-    function autoFillFixedAndPayrollToMonth(monthKey) {
+    function autoFillRecurringEntries(monthKey) {
       const entries = getMonthEntries(monthKey);
       let addedCount = 0;
-      const defaultDay = `${monthKey}-01`;
-      const defaultTime = '09:00';
+      const defaultDate = `${monthKey}-01`;
+      const nowTime = getCurrentTimeString();
 
       state.categories.forEach((cat) => {
         if (!cat.autoFillDefault) return;
         cat.fields.forEach((field) => {
           const val = Number(field.value) || 0;
           if (val <= 0) return;
-
           const alreadyExists = entries.some(
-            (e) => e.source === '自動記入' && e.categoryKey === cat.key && e.itemName === field.label
+            (e) => e.categoryKey === cat.key && e.itemName === field.label && e.source === '自動記入'
           );
           if (!alreadyExists) {
-            entries.unshift({
-              id: `auto_${monthKey}_${cat.key}_${field.key}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-              date: defaultDay,
-              time: defaultTime,
-              createdAt: Date.now(),
+            entries.push({
+              id: `auto_${monthKey}_${field.key}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+              date: defaultDate,
+              time: nowTime,
+              createdAt: Date.now() + addedCount,
               categoryKey: cat.key,
               itemName: field.label,
               amount: val,
-              memo: `${cat.label}の予算から自動記入`,
+              memo: '予算から毎月自動記入',
               source: '自動記入',
               synced: false
             });
-            addedCount += 1;
+            addedCount++;
           }
         });
       });
 
       saveState();
       renderLedgerView();
-      if (addedCount > 0) {
-        showToast(`${monthKey} に給与天引き・固定費 ${addedCount}件を自動記入しました`);
-      } else {
-        showToast('すでに自動記入済みか、対象金額が0円です');
-      }
+      return addedCount;
     }
 
     function renderLedgerView() {
@@ -4758,114 +4827,95 @@
 
       let actualPayroll = 0;
       let actualExpense = 0;
+      const actualByCat = {};
       const actualByItem = {};
 
-      entries.forEach((e) => {
-        const amt = Number(e.amount) || 0;
-        const cat = getCategoryMeta(e.categoryKey);
-        if (cat && cat.isDeduction) {
+      state.categories.forEach((cat) => {
+        actualByCat[cat.key] = 0;
+        actualByItem[cat.key] = {};
+      });
+
+      entries.forEach((entry) => {
+        const cat = getCategoryMeta(entry.categoryKey);
+        const amt = Number(entry.amount) || 0;
+        actualByCat[cat.key] = (actualByCat[cat.key] || 0) + amt;
+        actualByItem[cat.key][entry.itemName] = (actualByItem[cat.key][entry.itemName] || 0) + amt;
+
+        if (cat.isDeduction) {
           actualPayroll += amt;
         } else {
           actualExpense += amt;
         }
-        const itemKey = `${e.categoryKey}::${e.itemName}`;
-        actualByItem[itemKey] = (actualByItem[itemKey] || 0) + amt;
       });
 
-      const actualNetIncome = m.totalGross - actualPayroll;
-      const realFinalSavings = actualNetIncome - actualExpense;
+      const actualNet = m.totalGross - actualPayroll;
+      const realSavings = actualNet - actualExpense;
+      const diffFromPlan = realSavings - m.finalSavings;
       const budgetRemaining = m.expenseTotal - actualExpense;
-      const diffFromPlan = realFinalSavings - m.finalSavings;
       const burnRate = m.expenseTotal > 0 ? Math.round((actualExpense / m.expenseTotal) * 1000) / 10 : 0;
 
-      document.getElementById('ledger-real-savings').textContent = formatYen(realFinalSavings);
-      document.getElementById('ledger-real-savings').className =
-        realFinalSavings < 0
-          ? 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-rose-700'
-          : 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-stone-900';
+      const realSavingsEl = document.getElementById('ledger-real-savings');
+      realSavingsEl.textContent = formatYen(realSavings);
+      realSavingsEl.className = realSavings < 0
+        ? 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-rose-700'
+        : 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-stone-900';
 
       const diffBadge = document.getElementById('ledger-diff-badge');
-      diffBadge.textContent = `予算比 ${diffFromPlan >= 0 ? '+' : ''}${formatYen(diffFromPlan)}`;
-      diffBadge.className =
-        diffFromPlan >= 0
-          ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums'
-          : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 tabular-nums';
+      const diffSign = diffFromPlan >= 0 ? '+' : '';
+      diffBadge.textContent = `予算比 ${diffSign}${formatYen(diffFromPlan)}`;
+      diffBadge.className = diffFromPlan < 0
+        ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 tabular-nums'
+        : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums';
 
-      document.getElementById('ledger-actual-net').textContent = formatYen(actualNetIncome);
+      document.getElementById('ledger-actual-net').textContent = formatYen(actualNet);
       document.getElementById('ledger-actual-expense').textContent = formatYen(actualExpense);
 
       const remEl = document.getElementById('ledger-budget-remaining');
       remEl.textContent = formatYen(budgetRemaining);
-      remEl.className =
-        budgetRemaining < 0
-          ? 'text-sm sm:text-base font-bold tabular-nums text-rose-700'
-          : 'text-sm sm:text-base font-bold tabular-nums text-emerald-700';
+      remEl.className = budgetRemaining < 0
+        ? 'text-sm sm:text-base font-bold tabular-nums text-rose-700'
+        : 'text-sm sm:text-base font-bold tabular-nums text-emerald-700';
 
       document.getElementById('ledger-burn-rate-text').textContent =
         `${burnRate.toFixed(1)}%（${formatYen(actualExpense)} / ${formatYen(m.expenseTotal)}）`;
-
       const burnBar = document.getElementById('ledger-burn-bar');
       burnBar.style.width = `${Math.min(100, Math.max(0, burnRate))}%`;
-      if (burnRate > 100) {
-        burnBar.className = 'h-full bg-rose-600 transition-all duration-300';
-      } else if (burnRate >= 80) {
-        burnBar.className = 'h-full bg-amber-500 transition-all duration-300';
-      } else {
-        burnBar.className = 'h-full bg-teal-700 transition-all duration-300';
-      }
+      burnBar.className = burnRate > 100 ? 'h-full bg-rose-600 transition-all duration-300' : 'h-full bg-teal-700 transition-all duration-300';
 
       const bvaContainer = document.getElementById('budget-vs-actual-container');
       bvaContainer.innerHTML = '';
 
       state.categories.forEach((cat) => {
-        const catBudget = cat.fields.reduce((s, f) => s + (Number(f.value) || 0), 0);
-        const catActual = entries
-          .filter((e) => e.categoryKey === cat.key)
-          .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-        const catPct = catBudget > 0 ? Math.min(100, (catActual / catBudget) * 100) : catActual > 0 ? 100 : 0;
-        const isOver = catActual > catBudget && catBudget > 0;
+        const planSum = m.categoryTotals[cat.key] || 0;
+        const actSum = actualByCat[cat.key] || 0;
+        const pct = planSum > 0 ? Math.min(100, (actSum / planSum) * 100) : (actSum > 0 ? 100 : 0);
+        const isOver = actSum > planSum;
 
         const block = document.createElement('div');
-        block.className = 'rounded-xl border border-stone-200/80 bg-stone-50/60 p-3.5 space-y-2';
+        block.className = 'rounded-xl border border-stone-200/80 bg-stone-50/70 p-3.5 space-y-2.5';
 
-        let fieldRowsHtml = '';
-        cat.fields.forEach((f) => {
-          const fBudget = Number(f.value) || 0;
-          const fActual = actualByItem[`${cat.key}::${f.label}`] || 0;
-          const fDiff = fBudget - fActual;
-          fieldRowsHtml += `
-            <div class="flex items-center justify-between text-xs py-1 border-t border-stone-200/50 first:border-t-0 tabular-nums">
-              <span class="font-semibold text-stone-700">${f.label}</span>
-              <div class="flex items-center gap-3">
-                <span class="text-stone-500">予算 ${formatYen(fBudget)}</span>
-                <span class="font-bold ${fActual > fBudget && fBudget > 0 ? 'text-rose-700' : 'text-stone-900'}">
-                  実績 ${formatYen(fActual)}
-                </span>
-                <span class="hidden sm:inline font-semibold ${fDiff < 0 ? 'text-rose-600' : 'text-teal-800'}">
-                  (${fDiff >= 0 ? '残' : '超'} ${formatYen(Math.abs(fDiff))})
-                </span>
-              </div>
+        const itemDetails = cat.fields.map((f) => {
+          const itemAct = actualByItem[cat.key][f.label] || 0;
+          const itemOver = itemAct > f.value;
+          return `
+            <div class="flex items-center justify-between text-xs py-1 border-b border-stone-200/50 last:border-b-0">
+              <span class="text-stone-700 font-medium">${f.label}</span>
+              <span class="tabular-nums ${itemOver ? 'text-rose-700 font-bold' : 'text-stone-700'}">
+                実績 <strong>${formatYen(itemAct)}</strong> / 予算 ${formatYen(f.value)}
+              </span>
             </div>
           `;
-        });
+        }).join('');
 
-        const unmatchedItems = entries.filter(
-          (e) => e.categoryKey === cat.key && !cat.fields.some((f) => f.label === e.itemName)
-        );
-        if (unmatchedItems.length > 0) {
-          const extraMap = {};
-          unmatchedItems.forEach((e) => {
-            extraMap[e.itemName] = (extraMap[e.itemName] || 0) + (Number(e.amount) || 0);
-          });
-          Object.keys(extraMap).forEach((name) => {
-            fieldRowsHtml += `
-              <div class="flex items-center justify-between text-xs py-1 border-t border-stone-200/50 tabular-nums">
-                <span class="font-semibold text-amber-900">${name} <span class="text-[10px] font-normal">(実績のみ)</span></span>
-                <span class="font-bold text-stone-900">実績 ${formatYen(extraMap[name])}</span>
-              </div>
-            `;
-          });
-        }
+        const knownLabels = new Set(cat.fields.map((f) => f.label));
+        const extraItems = Object.entries(actualByItem[cat.key] || {})
+          .filter(([label]) => !knownLabels.has(label))
+          .map(([label, amt]) => `
+            <div class="flex items-center justify-between text-xs py-1 border-b border-stone-200/50 last:border-b-0">
+              <span class="text-stone-700 font-medium">${label} <span class="text-[10px] text-stone-400">(明細追加)</span></span>
+              <span class="tabular-nums text-stone-800 font-bold">実績 ${formatYen(amt)}</span>
+            </div>
+          `).join('');
 
         block.innerHTML = `
           <div class="flex items-center justify-between gap-2">
@@ -4873,88 +4923,88 @@
               <span class="w-2.5 h-2.5 rounded-full" style="background-color:${cat.color}"></span>
               <span class="text-sm font-bold text-stone-900">${cat.number} ${cat.label}</span>
             </div>
-            <div class="text-xs sm:text-sm font-extrabold tabular-nums ${isOver ? 'text-rose-700' : 'text-stone-800'}">
-              実績 ${formatYen(catActual)} / 予算 ${formatYen(catBudget)}
+            <div class="text-xs sm:text-sm tabular-nums ${isOver ? 'text-rose-700 font-bold' : 'text-stone-800 font-semibold'}">
+              ${formatYen(actSum)} <span class="text-stone-400 font-normal">/ 予算 ${formatYen(planSum)}</span>
             </div>
           </div>
           <div class="w-full h-2 rounded-full bg-stone-200/80 overflow-hidden">
-            <div class="h-full transition-all duration-300 ${isOver ? 'bg-rose-600' : ''}" style="width:${catPct}%; background-color:${isOver ? '' : cat.color};"></div>
+            <div class="h-full transition-all duration-300" style="width:${pct}%; background-color:${isOver ? '#be123c' : cat.color}"></div>
           </div>
-          <div class="pt-1">${fieldRowsHtml}</div>
+          <div class="pt-1 space-y-0.5">
+            ${itemDetails}
+            ${extraItems}
+          </div>
         `;
+
         bvaContainer.appendChild(block);
       });
 
       const listEl = document.getElementById('ledger-entries-list');
-      document.getElementById('ledger-entry-count').textContent = `${entries.length}件`;
+      const countBadge = document.getElementById('ledger-entry-count');
+      countBadge.textContent = `${entries.length}件`;
       listEl.innerHTML = '';
 
       if (entries.length === 0) {
         listEl.innerHTML = `
-          <div class="py-8 text-center text-xs sm:text-sm text-stone-400">
-            この月の家計簿明細はまだありません。<br />
-            上の「ワンタップ記入」「手入力」「レシート画像」または「固定費自動記入」から追加できます。
+          <div class="py-8 text-center space-y-2">
+            <p class="text-sm text-stone-500">まだ今月（${monthKey}）の明細がありません。</p>
+            <p class="text-xs text-stone-400">上部の「⚡ 固定費・給与天引きを今月に自動記入」またはクイックボタン・レシート撮影から記入できます。</p>
           </div>
         `;
         return;
       }
 
-      const sortedEntries = [...entries].sort((a, b) => {
-        const keyA = `${a.date || ''} ${a.time || '00:00'}`;
-        const keyB = `${b.date || ''} ${b.time || '00:00'}`;
-        if (keyA !== keyB) return keyB.localeCompare(keyA);
+      const sorted = [...entries].sort((a, b) => {
+        const dtA = `${a.date} ${a.time || '00:00'}`;
+        const dtB = `${b.date} ${b.time || '00:00'}`;
+        if (dtA !== dtB) return dtB.localeCompare(dtA);
         return (b.createdAt || 0) - (a.createdAt || 0);
       });
 
-      sortedEntries.forEach((entry) => {
+      sorted.forEach((entry) => {
         const cat = getCategoryMeta(entry.categoryKey);
         const row = document.createElement('div');
-        row.className = 'py-3 flex items-center justify-between gap-3';
+        row.className = 'py-3 flex items-center justify-between gap-3 animate-fade-in';
 
-        const sourceBadgeColor =
-          entry.source === 'レシートAI'
-            ? 'bg-amber-100 text-amber-900'
-            : entry.source === '自動記入'
-            ? 'bg-blue-100 text-blue-900'
-            : entry.source === 'ワンタップ'
-            ? 'bg-emerald-100 text-emerald-900'
-            : 'bg-stone-100 text-stone-700';
-
-        const syncBadge = entry.synced
-          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">シート済</span>'
-          : '';
-
-        const timeLabel = entry.time ? ` ${entry.time}` : '';
+        const displayTime = entry.time && entry.time !== '00:00' ? ` ${entry.time}` : '';
 
         row.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-xs font-bold text-stone-500 tabular-nums">${entry.date}${timeLabel}</span>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${sourceBadgeColor}">${entry.source}</span>
-              ${syncBadge}
-              <span class="text-xs font-semibold text-stone-600">・${cat ? cat.label : ''}</span>
+          <div class="flex items-start sm:items-center gap-3 min-w-0">
+            <span class="mt-1 sm:mt-0 w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${cat.color}"></span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-semibold tabular-nums text-stone-600 bg-stone-100 px-2 py-0.5 rounded-md">${entry.date}${displayTime}</span>
+                <span class="text-sm font-bold text-stone-900 truncate">${entry.itemName}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-600">${cat.label}</span>
+                ${entry.source === '自動記入' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200/70">自動</span>' : ''}
+                ${entry.source === 'ワンタップ' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/70">ワンタップ</span>' : ''}
+                ${entry.source === 'レシートAI' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70">レシート</span>' : ''}
+                ${entry.synced ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/70">シート済</span>' : ''}
+              </div>
+              ${entry.memo ? `<p class="text-xs text-stone-500 mt-0.5 truncate">${entry.memo}</p>` : ''}
             </div>
-            <div class="text-sm font-bold text-stone-900 mt-0.5 truncate">${entry.itemName}</div>
-            ${entry.memo ? `<div class="text-xs text-stone-500 truncate">${entry.memo}</div>` : ''}
           </div>
+
           <div class="flex items-center gap-2.5 shrink-0">
             <span class="text-sm sm:text-base font-extrabold tabular-nums text-stone-900">${formatYen(entry.amount)}</span>
             <button
               type="button"
+              data-del-id="${entry.id}"
               title="この明細を削除"
               class="p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
             >
-              ✕
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </button>
           </div>
         `;
 
-        const delBtn = row.querySelector('button');
-        delBtn.addEventListener('click', () => {
-          state.ledgerByMonth[monthKey] = entries.filter((item) => item.id !== entry.id);
+        row.querySelector('[data-del-id]').addEventListener('click', () => {
+          state.ledgerByMonth[monthKey] = getMonthEntries(monthKey).filter((e) => e.id !== entry.id);
           saveState();
           renderLedgerView();
-          showToast(`「${entry.itemName}」を削除しました`);
+          showToast('明細を削除しました');
         });
 
         listEl.appendChild(row);
@@ -4962,847 +5012,24 @@
     }
 
     // =========================================================================
-    // タイムライン機能（曜日別ルーティン・1分単位・時間帯グラデーション）
+    // レシート画像撮影・選択 ＆ 自動読み取り解析ロジック
     // =========================================================================
-    const WEEKDAYS = [
-      { key: 'mon', short: '月', label: '月曜日' },
-      { key: 'tue', short: '火', label: '火曜日' },
-      { key: 'wed', short: '水', label: '水曜日' },
-      { key: 'thu', short: '木', label: '木曜日' },
-      { key: 'fri', short: '金', label: '金曜日' },
-      { key: 'sat', short: '土', label: '土曜日' },
-      { key: 'sun', short: '日', label: '日曜日' }
-    ];
+    let latestParsedReceipt = null;
 
-    const REPEAT_LABELS = {
-      weekly: '毎週',
-      weekdays: '平日(月〜金)',
-      daily: '毎日',
-      once: 'スポット'
-    };
-
-    const TIME_COLOR_ANCHORS = [
-      { minutes: 3 * 60,  rgb: [219, 234, 254], text: '#172554', border: '#93c5fd' },
-      { minutes: 6 * 60,  rgb: [125, 211, 252], text: '#082f49', border: '#38bdf8' },
-      { minutes: 9 * 60,  rgb: [110, 231, 183], text: '#022c22', border: '#34d399' },
-      { minutes: 12 * 60, rgb: [253, 224, 71],  text: '#422006', border: '#facc15' },
-      { minutes: 15 * 60, rgb: [253, 164, 175], text: '#4c0519', border: '#fb7185' },
-      { minutes: 18 * 60, rgb: [253, 186, 116], text: '#431407', border: '#fb923c' },
-      { minutes: 21 * 60, rgb: [147, 197, 253], text: '#1e1b4b', border: '#60a5fa' },
-      { minutes: 24 * 60, rgb: [216, 180, 254], text: '#3b0764', border: '#c084fc' }
-    ];
-
-    function timeStrToMinutes(tStr) {
-      if (!tStr || !/^\d{2}:\d{2}$/.test(tStr)) return 9 * 60;
-      const [h, m] = tStr.split(':').map(Number);
-      return Math.max(0, Math.min(24 * 60, h * 60 + m));
-    }
-
-    function getTimeBandStyle(timeStr) {
-      const mins = timeStrToMinutes(timeStr);
-      let prev = TIME_COLOR_ANCHORS[0];
-      let next = TIME_COLOR_ANCHORS[TIME_COLOR_ANCHORS.length - 1];
-
-      if (mins <= TIME_COLOR_ANCHORS[0].minutes) {
-        const last = TIME_COLOR_ANCHORS[TIME_COLOR_ANCHORS.length - 1];
-        const first = TIME_COLOR_ANCHORS[0];
-        const span = (first.minutes + 24 * 60) - last.minutes;
-        const pos = (mins + 24 * 60) - last.minutes;
-        const t = Math.max(0, Math.min(1, pos / span));
-        prev = last;
-        next = first;
-        return interpolateAnchorStyle(prev, next, t);
-      }
-
-      for (let i = 0; i < TIME_COLOR_ANCHORS.length - 1; i++) {
-        const a = TIME_COLOR_ANCHORS[i];
-        const b = TIME_COLOR_ANCHORS[i + 1];
-        if (mins >= a.minutes && mins <= b.minutes) {
-          const t = (mins - a.minutes) / Math.max(1, b.minutes - a.minutes);
-          return interpolateAnchorStyle(a, b, t);
-        }
-      }
-
-      const last = TIME_COLOR_ANCHORS[TIME_COLOR_ANCHORS.length - 1];
-      return {
-        bg: `rgba(${last.rgb[0]}, ${last.rgb[1]}, ${last.rgb[2]}, 0.72)`,
-        text: last.text,
-        border: last.border
-      };
-    }
-
-    function interpolateAnchorStyle(a, b, t) {
-      const r = Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t);
-      const g = Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t);
-      const bl = Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t);
-      const distFromPeak = Math.min(t, 1 - t) * 2;
-      const alpha = (0.78 - distFromPeak * 0.34).toFixed(2);
-      return {
-        bg: `rgba(${r}, ${g}, ${bl}, ${alpha})`,
-        text: t < 0.5 ? a.text : b.text,
-        border: t < 0.5 ? a.border : b.border
-      };
-    }
-
-    function getWeekdayMeta(wkKey) {
-      return WEEKDAYS.find((w) => w.key === wkKey) || WEEKDAYS[0];
-    }
-
-    function getWeekdayItems(wkKey) {
-      if (!state.timelineByWeekday[wkKey]) {
-        state.timelineByWeekday[wkKey] = [];
-      }
-      return state.timelineByWeekday[wkKey];
-    }
-
-    function renderWeekdayTabs() {
-      const tabsEl = document.getElementById('timeline-weekday-tabs');
-      if (!tabsEl) return;
-      tabsEl.innerHTML = '';
-
-      const todayJsDay = new Date().getDay();
-      const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][todayJsDay];
-
-      WEEKDAYS.forEach((wk) => {
-        const isSelected = state.selectedWeekday === wk.key;
-        const isToday = todayKey === wk.key;
-        const count = (state.timelineByWeekday[wk.key] || []).length;
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `py-2 px-1 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
-          isSelected
-            ? 'bg-white text-stone-900 shadow-2xs ring-1 ring-stone-300'
-            : 'text-stone-600 hover:text-stone-900 hover:bg-white/50'
-        }`;
-
-        btn.innerHTML = `
-          <span class="flex items-center gap-1">
-            <span>${wk.short}</span>
-            ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>' : ''}
-          </span>
-          <span class="text-[10px] font-semibold tabular-nums ${count > 0 ? 'text-teal-800' : 'text-stone-400'}">${count}</span>
-        `;
-
-        btn.addEventListener('click', () => {
-          state.selectedWeekday = wk.key;
-          saveState();
-          renderTimelineView();
-        });
-
-        tabsEl.appendChild(btn);
-      });
-    }
-
-    function updateTimelineNowStatus() {
-      const statusEl = document.getElementById('timeline-now-status');
-      if (!statusEl) return;
-      const now = new Date();
-      const nowMins = now.getHours() * 60 + now.getMinutes();
-      const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][now.getDay()];
-      const todayItems = [...(state.timelineByWeekday[todayKey] || [])].sort(
-        (a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime)
-      );
-
-      let current = null;
-      let next = null;
-      for (let i = 0; i < todayItems.length; i++) {
-        const startM = timeStrToMinutes(todayItems[i].startTime);
-        const endM = todayItems[i].endTime
-          ? timeStrToMinutes(todayItems[i].endTime)
-          : (todayItems[i + 1] ? timeStrToMinutes(todayItems[i + 1].startTime) : startM + 60);
-        if (nowMins >= startM && nowMins < endM) {
-          current = todayItems[i];
-          next = todayItems[i + 1] || null;
-          break;
-        }
-        if (startM > nowMins && !next) {
-          next = todayItems[i];
-        }
-      }
-
-      if (current) {
-        statusEl.textContent = `現在：${current.startTime}「${current.title}」${next ? ` ／ 次：${next.startTime} ${next.title}` : ''}`;
-      } else if (next) {
-        statusEl.textContent = `次の予定：${next.startTime}「${next.title}」`;
-      } else {
-        statusEl.textContent = `${getWeekdayMeta(todayKey).label}の登録予定はありません`;
-      }
-    }
-
-    function renderTimelineView() {
-      renderWeekdayTabs();
-      updateTimelineNowStatus();
-
-      const wkMeta = getWeekdayMeta(state.selectedWeekday);
-      document.getElementById('tl-form-heading').textContent = `${wkMeta.label}のルーティンを追加・編集（1分単位）`;
-      document.getElementById('tl-list-title').textContent = `${wkMeta.label}のタイムライン`;
-
-      const rawItems = getWeekdayItems(state.selectedWeekday);
-      const items = [...rawItems].sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
-
-      document.getElementById('tl-count-badge').textContent = `${items.length}件`;
-      const listEl = document.getElementById('timeline-items-list');
-      listEl.innerHTML = '';
-
-      if (items.length === 0) {
-        listEl.innerHTML = `
-          <div class="py-8 text-center text-xs sm:text-sm text-stone-400">
-            ${wkMeta.label}のルーティンはまだ登録されていません。<br />
-            上のフォームから1分単位（例：07:15、18:45）で追加するか、「別曜日からコピー」をお試しください。
-          </div>
-        `;
-        return;
-      }
-
-      const now = new Date();
-      const nowMins = now.getHours() * 60 + now.getMinutes();
-      const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][now.getDay()];
-
-      items.forEach((item, idx) => {
-        const band = getTimeBandStyle(item.startTime);
-        const startM = timeStrToMinutes(item.startTime);
-        const nextItem = items[idx + 1];
-        const endM = item.endTime ? timeStrToMinutes(item.endTime) : (nextItem ? timeStrToMinutes(nextItem.startTime) : startM + 60);
-        const isNowActive = state.selectedWeekday === todayKey && nowMins >= startM && nowMins < endM;
-
-        const card = document.createElement('div');
-        card.className = `rounded-xl p-3.5 transition-all flex items-start justify-between gap-3 ${
-          isNowActive ? 'ring-2 ring-teal-700 shadow-sm' : 'shadow-2xs'
-        }`;
-        card.style.backgroundColor = band.bg;
-        card.style.border = `1.5px solid ${band.border}`;
-        card.style.color = band.text;
-
-        const timeRangeText = item.endTime ? `${item.startTime} 〜 ${item.endTime}` : item.startTime;
-        const repeatLabel = REPEAT_LABELS[item.repeatRule] || '毎週';
-
-        card.innerHTML = `
-          <div class="flex items-start gap-2.5 min-w-0 flex-1">
-            <input
-              type="checkbox"
-              ${item.done ? 'checked' : ''}
-              class="mt-1 w-4 h-4 rounded accent-stone-900 cursor-pointer shrink-0"
-              title="完了チェック"
-            />
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs sm:text-sm font-extrabold tabular-nums px-2 py-0.5 rounded-md bg-white/75" style="color:#1c1917;">
-                  ${timeRangeText}
-                </span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/65" style="color:#292524;">
-                  ${repeatLabel}
-                </span>
-                ${isNowActive ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-800 text-white">進行中</span>' : ''}
-              </div>
-              <div class="text-sm sm:text-base font-extrabold mt-1 ${item.done ? 'line-through opacity-60' : ''}">
-                ${item.title}
-              </div>
-              ${item.memo ? `<div class="text-xs mt-0.5 opacity-85 ${item.done ? 'line-through' : ''}">${item.memo}</div>` : ''}
-            </div>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              title="削除"
-              class="p-1.5 rounded-lg bg-white/60 hover:bg-white text-stone-700 hover:text-rose-700 transition-colors cursor-pointer text-xs font-bold"
-            >
-              ✕
-            </button>
-          </div>
-        `;
-
-        const checkbox = card.querySelector('input[type="checkbox"]');
-        checkbox.addEventListener('change', () => {
-          item.done = checkbox.checked;
-          saveState();
-          renderTimelineView();
-        });
-
-        const delBtn = card.querySelector('button');
-        delBtn.addEventListener('click', () => {
-          state.timelineByWeekday[state.selectedWeekday] = rawItems.filter((r) => r.id !== item.id);
-          saveState();
-          renderTimelineView();
-          showToast(`「${item.title}」を削除しました`);
-        });
-
-        listEl.appendChild(card);
-      });
-    }
-
-    document.getElementById('tl-set-now-btn').addEventListener('click', () => {
-      document.getElementById('tl-start-time').value = getCurrentTimeString();
-      showToast(`現在時刻 ${getCurrentTimeString()} をセットしました`);
-    });
-
-    document.getElementById('timeline-add-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const startTime = document.getElementById('tl-start-time').value;
-      const endTime = document.getElementById('tl-end-time').value;
-      const repeatRule = document.getElementById('tl-repeat-rule').value;
-      const titleInput = document.getElementById('tl-title');
-      const memoInput = document.getElementById('tl-memo');
-      const title = titleInput.value.trim();
-      const memo = memoInput.value.trim();
-      if (!title || !startTime) return;
-
-      const baseItem = {
-        startTime,
-        endTime: endTime || '',
-        repeatRule,
-        title,
-        memo,
-        done: false
-      };
-
-      const targetWeekdays =
-        repeatRule === 'daily'
-          ? WEEKDAYS.map((w) => w.key)
-          : repeatRule === 'weekdays'
-          ? ['mon', 'tue', 'wed', 'thu', 'fri']
-          : [state.selectedWeekday];
-
-      targetWeekdays.forEach((wkKey, i) => {
-        const list = getWeekdayItems(wkKey);
-        list.push({
-          ...baseItem,
-          id: `tl_${wkKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`
-        });
-      });
-
-      titleInput.value = '';
-      memoInput.value = '';
-      document.getElementById('tl-end-time').value = '';
-      saveState();
-      renderTimelineView();
-      showToast(`${startTime}「${title}」を${targetWeekdays.length > 1 ? `${targetWeekdays.length}曜日に` : `${getWeekdayMeta(state.selectedWeekday).label}に`}追加しました`);
-    });
-
-    function copyCurrentWeekdayToTargets(targetKeys, labelDesc) {
-      const sourceItems = getWeekdayItems(state.selectedWeekday);
-      if (sourceItems.length === 0) {
-        showToast(`${getWeekdayMeta(state.selectedWeekday).label}にコピー元の予定がありません`);
-        return;
-      }
-
-      targetKeys.forEach((wkKey) => {
-        if (wkKey === state.selectedWeekday) return;
-        state.timelineByWeekday[wkKey] = sourceItems.map((it, idx) => ({
-          ...it,
-          id: `tl_${wkKey}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-          done: false
-        }));
-      });
-
-      saveState();
-      renderTimelineView();
-      showToast(`${getWeekdayMeta(state.selectedWeekday).label}の予定を${labelDesc}に反映しました`);
-    }
-
-    document.getElementById('tl-copy-weekdays-btn').addEventListener('click', () => {
-      copyCurrentWeekdayToTargets(['mon', 'tue', 'wed', 'thu', 'fri'], '平日（月〜金）');
-    });
-
-    document.getElementById('tl-copy-alldays-btn').addEventListener('click', () => {
-      copyCurrentWeekdayToTargets(WEEKDAYS.map((w) => w.key), '全曜日（毎日）');
-    });
-
-    document.getElementById('tl-copy-from-btn').addEventListener('click', () => {
-      const otherDays = WEEKDAYS.filter((w) => w.key !== state.selectedWeekday && (state.timelineByWeekday[w.key] || []).length > 0);
-      if (otherDays.length === 0) {
-        showToast('コピー元となる予定が入っている他の曜日がありません');
-        return;
-      }
-      const srcDay = otherDays[0];
-      openConfirmDialog({
-        title: '別曜日からコピー',
-        message: `${srcDay.label}の予定（${state.timelineByWeekday[srcDay.key].length}件）を${getWeekdayMeta(state.selectedWeekday).label}にコピーしますか？`,
-        buttons: [
-          { label: 'キャンセル' },
-          {
-            label: `${srcDay.label}からコピー`,
-            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer',
-            onClick: () => {
-              state.timelineByWeekday[state.selectedWeekday] = state.timelineByWeekday[srcDay.key].map((it, idx) => ({
-                ...it,
-                id: `tl_${state.selectedWeekday}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-                done: false
-              }));
-              saveState();
-              renderTimelineView();
-              showToast(`${srcDay.label}から${getWeekdayMeta(state.selectedWeekday).label}へコピーしました`);
-            }
-          }
-        ]
-      });
-    });
-
-    document.getElementById('tl-reset-checks-btn').addEventListener('click', () => {
-      const list = getWeekdayItems(state.selectedWeekday);
-      list.forEach((it) => { it.done = false; });
-      saveState();
-      renderTimelineView();
-      showToast(`${getWeekdayMeta(state.selectedWeekday).label}の完了チェックをリセットしました`);
-    });
-
-    document.getElementById('tl-clear-day-btn').addEventListener('click', () => {
-      const wkMeta = getWeekdayMeta(state.selectedWeekday);
-      const list = getWeekdayItems(state.selectedWeekday);
-      if (list.length === 0) {
-        showToast('削除する予定がありません');
-        return;
-      }
-      openConfirmDialog({
-        title: `${wkMeta.label}の予定を全削除`,
-        message: `${wkMeta.label}のルーティン（${list.length}件）をすべて削除しますか？`,
-        buttons: [
-          { label: 'キャンセル' },
-          {
-            label: 'すべて削除',
-            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
-            onClick: () => {
-              state.timelineByWeekday[state.selectedWeekday] = [];
-              saveState();
-              renderTimelineView();
-              showToast(`${wkMeta.label}の予定をすべて削除しました`);
-            }
-          }
-        ]
-      });
-    });
-
-    // =========================================================================
-    // スケジュール機能（1日ごとの予定管理＆Googleカレンダー連携）
-    // =========================================================================
-    const DAY_SCHED_CATEGORIES = {
-      outing: { label: 'お出かけ・遊び', badge: 'bg-amber-100 text-amber-900' },
-      work: { label: '仕事・シフト・締切', badge: 'bg-blue-100 text-blue-900' },
-      anniversary: { label: '記念日・イベント', badge: 'bg-rose-100 text-rose-900' },
-      errand: { label: '手続き・通院・用事', badge: 'bg-emerald-100 text-emerald-900' },
-      other: { label: 'その他', badge: 'bg-stone-100 text-stone-800' }
-    };
-
-    let showAllDaySchedules = false;
-
-    function formatDateForGcal(ymdStr, addDays = 0) {
-      const clean = (ymdStr || '').replace(/-/g, '');
-      if (clean.length !== 8) return '20260101';
-      if (!addDays) return clean;
-      const y = Number(clean.slice(0, 4));
-      const m = Number(clean.slice(4, 6)) - 1;
-      const d = Number(clean.slice(6, 8)) + addDays;
-      const dt = new Date(Date.UTC(y, m, d));
-      return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
-    }
-
-    function buildGoogleCalendarUrl(item) {
-      const startCode = formatDateForGcal(item.startDate, 0);
-      const endBase = item.endDate && item.endDate >= item.startDate ? item.endDate : item.startDate;
-      const endCode = formatDateForGcal(endBase, 1);
-      const catLabel = (DAY_SCHED_CATEGORIES[item.category] || DAY_SCHED_CATEGORIES.other).label;
-      const detailsParts = [`区分：${catLabel}`];
-      if (item.memo) detailsParts.push(item.memo);
-
-      const params = new URLSearchParams({
-        action: 'TEMPLATE',
-        text: item.title,
-        dates: `${startCode}/${endCode}`,
-        details: detailsParts.join('\n'),
-        location: item.location || ''
-      });
-      return `https://calendar.google.com/calendar/render?${params.toString()}`;
-    }
-
-    function exportSchedulesToIcs(items) {
-      if (!items || items.length === 0) {
-        showToast('書き出すスケジュールがありません');
-        return;
-      }
-      const lines = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//BudgetLifeNotebook//DaySchedule//JA',
-        'CALSCALE:GREGORIAN'
-      ];
-      items.forEach((item, idx) => {
-        const dtStart = formatDateForGcal(item.startDate, 0);
-        const endBase = item.endDate && item.endDate >= item.startDate ? item.endDate : item.startDate;
-        const dtEnd = formatDateForGcal(endBase, 1);
-        const catLabel = (DAY_SCHED_CATEGORIES[item.category] || DAY_SCHED_CATEGORIES.other).label;
-        const desc = [`区分:${catLabel}`, item.memo || ''].filter(Boolean).join(' / ').replace(/\n/g, '\\n');
-
-        lines.push('BEGIN:VEVENT');
-        lines.push(`UID:sched-${item.id || idx}@budgetlife.local`);
-        lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
-        lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
-        lines.push(`SUMMARY:${item.title.replace(/\n/g, ' ')}`);
-        if (item.location) lines.push(`LOCATION:${item.location.replace(/\n/g, ' ')}`);
-        if (desc) lines.push(`DESCRIPTION:${desc}`);
-        lines.push('END:VEVENT');
-      });
-      lines.push('END:VCALENDAR');
-
-      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `schedule_${showAllDaySchedules ? 'all' : state.selectedScheduleMonth}.ics`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(`Googleカレンダー用（.ics）${items.length}件を出力しました`);
-    }
-
-    function renderDayScheduleView() {
-      const monthPicker = document.getElementById('day-sched-month-picker');
-      const showAllBtn = document.getElementById('day-sched-show-all-btn');
-      const listEl = document.getElementById('day-schedule-list');
-      const countBadge = document.getElementById('day-sched-count-badge');
-
-      if (monthPicker) monthPicker.value = state.selectedScheduleMonth;
-      if (showAllBtn) {
-        if (showAllDaySchedules) {
-          showAllBtn.textContent = '表示月（' + state.selectedScheduleMonth + '）に絞る';
-          showAllBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer';
-        } else {
-          showAllBtn.textContent = '全期間の予定を表示';
-          showAllBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer';
-        }
-      }
-
-      const allItems = Array.isArray(state.daySchedules) ? state.daySchedules : [];
-      const filtered = showAllDaySchedules
-        ? allItems
-        : allItems.filter((it) => (it.startDate || '').startsWith(state.selectedScheduleMonth));
-
-      const sorted = [...filtered].sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
-      if (countBadge) countBadge.textContent = `${sorted.length}件`;
-      listEl.innerHTML = '';
-
-      if (sorted.length === 0) {
-        listEl.innerHTML = `
-          <div class="py-8 text-center text-xs sm:text-sm text-stone-400">
-            ${showAllDaySchedules ? '登録済みのスケジュールはまだありません。' : `${state.selectedScheduleMonth} のスケジュールはまだありません。`}<br />
-            上のフォームから日付単位の予定を追加すると、Googleカレンダーにもそのまま反映できます。
-          </div>
-        `;
-        return;
-      }
-
-      const jpWeek = ['日', '月', '火', '水', '木', '金', '土'];
-
-      sorted.forEach((item) => {
-        const catMeta = DAY_SCHED_CATEGORIES[item.category] || DAY_SCHED_CATEGORIES.other;
-        let dateLabel = item.startDate;
-        if (/^\d{4}-\d{2}-\d{2}$/.test(item.startDate)) {
-          const [y, m, d] = item.startDate.split('-').map(Number);
-          const dt = new Date(y, m - 1, d);
-          dateLabel = `${y}/${m}/${d}（${jpWeek[dt.getDay()]}）`;
-          if (item.endDate && item.endDate >= item.startDate && item.endDate !== item.startDate) {
-            const [ey, em, ed] = item.endDate.split('-').map(Number);
-            const edt = new Date(ey, em - 1, ed);
-            dateLabel += ` 〜 ${ey}/${em}/${ed}（${jpWeek[edt.getDay()]}）`;
-          }
-        }
-
-        const gcalUrl = buildGoogleCalendarUrl(item);
-
-        const row = document.createElement('div');
-        row.className = 'py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
-
-        row.innerHTML = `
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-xs sm:text-sm font-extrabold text-stone-900 tabular-nums">${dateLabel}</span>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${catMeta.badge}">${catMeta.label}</span>
-              ${item.syncedGcal ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Gカレンダー済</span>' : ''}
-            </div>
-            <div class="text-sm sm:text-base font-extrabold text-stone-900">${item.title}</div>
-            ${item.location ? `<div class="text-xs text-stone-600">📍 ${item.location}</div>` : ''}
-            ${item.memo ? `<div class="text-xs text-stone-500">${item.memo}</div>` : ''}
-          </div>
-          <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-            <a
-              href="${gcalUrl}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition-colors"
-            >
-              <span>Googleカレンダーに反映</span>
-            </a>
-            <button
-              type="button"
-              title="削除"
-              class="p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-xs font-bold"
-            >
-              ✕
-            </button>
-          </div>
-        `;
-
-        const gcalLink = row.querySelector('a');
-        gcalLink.addEventListener('click', () => {
-          item.syncedGcal = true;
-          saveState();
-          renderDayScheduleView();
-          showToast(`「${item.title}」のGoogleカレンダー登録画面を開きました`);
-        });
-
-        const delBtn = row.querySelector('button');
-        delBtn.addEventListener('click', () => {
-          state.daySchedules = state.daySchedules.filter((s) => s.id !== item.id);
-          saveState();
-          renderDayScheduleView();
-          showToast(`「${item.title}」を削除しました`);
-        });
-
-        listEl.appendChild(row);
-      });
-    }
-
-    document.getElementById('day-sched-month-picker').addEventListener('change', (e) => {
-      if (!e.target.value) return;
-      state.selectedScheduleMonth = e.target.value;
-      showAllDaySchedules = false;
-      saveState();
-      renderDayScheduleView();
-    });
-
-    document.getElementById('day-sched-show-all-btn').addEventListener('click', () => {
-      showAllDaySchedules = !showAllDaySchedules;
-      renderDayScheduleView();
-    });
-
-    document.getElementById('export-gcal-ics-btn').addEventListener('click', () => {
-      const allItems = Array.isArray(state.daySchedules) ? state.daySchedules : [];
-      const targetItems = showAllDaySchedules
-        ? allItems
-        : allItems.filter((it) => (it.startDate || '').startsWith(state.selectedScheduleMonth));
-      exportSchedulesToIcs(targetItems);
-    });
-
-    document.getElementById('day-schedule-add-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const startDate = document.getElementById('ds-start-date').value;
-      const endDate = document.getElementById('ds-end-date').value;
-      const category = document.getElementById('ds-category').value;
-      const titleInput = document.getElementById('ds-title');
-      const locationInput = document.getElementById('ds-location');
-      const memoInput = document.getElementById('ds-memo');
-
-      const title = titleInput.value.trim();
-      if (!startDate || !title) return;
-
-      const validEnd = endDate && endDate >= startDate ? endDate : '';
-      state.daySchedules.unshift({
-        id: `ds_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        startDate,
-        endDate: validEnd,
-        category,
-        title,
-        location: locationInput.value.trim(),
-        memo: memoInput.value.trim(),
-        syncedGcal: false
-      });
-
-      if (/^\d{4}-\d{2}/.test(startDate)) {
-        state.selectedScheduleMonth = startDate.slice(0, 7);
-      }
-
-      titleInput.value = '';
-      locationInput.value = '';
-      memoInput.value = '';
-      document.getElementById('ds-end-date').value = '';
-
-      saveState();
-      renderDayScheduleView();
-      showToast(`${startDate}「${title}」をスケジュールに追加しました`);
-    });
-
-    // =========================================================================
-    // 在庫リスト機能（残数管理・要補充フィルター・買い物リストコピー）
-    // =========================================================================
-    let onlyLowStockFilter = false;
-
-    function renderInventoryView() {
-      const items = Array.isArray(state.inventoryItems) ? state.inventoryItems : [];
-      const lowItems = items.filter((it) => (Number(it.qty) || 0) <= (Number(it.minQty) || 0));
-
-      const lowBadge = document.getElementById('inventory-low-badge');
-      const totalBadge = document.getElementById('inventory-total-badge');
-      const filterBtn = document.getElementById('inventory-filter-low-btn');
-      const container = document.getElementById('inventory-list-container');
-
-      if (lowBadge) {
-        lowBadge.textContent = `要補充：${lowItems.length}件`;
-        lowBadge.className =
-          lowItems.length > 0
-            ? 'inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 tabular-nums'
-            : 'inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums';
-      }
-
-      if (totalBadge) {
-        totalBadge.textContent = `${items.length}品目`;
-      }
-
-      if (filterBtn) {
-        if (onlyLowStockFilter) {
-          filterBtn.textContent = '✓ 要補充のみ表示中（全件表示へ）';
-          filterBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-700 text-white hover:bg-rose-800 transition-colors cursor-pointer';
-        } else {
-          filterBtn.textContent = '要補充のみ表示';
-          filterBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer';
-        }
-      }
-
-      const displayList = onlyLowStockFilter ? lowItems : items;
-      container.innerHTML = '';
-
-      if (displayList.length === 0) {
-        container.innerHTML = `
-          <div class="py-8 text-center text-xs sm:text-sm text-stone-400">
-            ${onlyLowStockFilter ? '現在、補充が必要な在庫はありません！' : '在庫アイテムが登録されていません。上のフォームから追加してください。'}
-          </div>
-        `;
-        return;
-      }
-
-      displayList.forEach((item) => {
-        const isLow = (Number(item.qty) || 0) <= (Number(item.minQty) || 0);
-        const row = document.createElement('div');
-        row.className = `py-3 px-2 rounded-xl flex items-center justify-between gap-3 ${isLow ? 'bg-rose-50/40' : ''}`;
-
-        row.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">${item.category}</span>
-              ${isLow ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white">要補充</span>' : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">十分</span>'}
-              <span class="text-[11px] text-stone-400 tabular-nums">補充目安：${item.minQty}${item.unit}以下</span>
-            </div>
-            <div class="text-sm sm:text-base font-extrabold text-stone-900 mt-0.5">${item.name}</div>
-            ${item.memo ? `<div class="text-xs text-stone-500 truncate">${item.memo}</div>` : ''}
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              class="w-8 h-8 rounded-lg border border-stone-300 bg-white text-stone-800 font-extrabold hover:bg-stone-100 active:scale-95 cursor-pointer flex items-center justify-center"
-              title="在庫を1減らす"
-            >−</button>
-            <span class="min-w-[4.5rem] text-center text-sm sm:text-base font-extrabold tabular-nums ${isLow ? 'text-rose-700' : 'text-stone-900'}">
-              ${item.qty} ${item.unit}
-            </span>
-            <button
-              type="button"
-              class="w-8 h-8 rounded-lg border border-stone-300 bg-white text-stone-800 font-extrabold hover:bg-stone-100 active:scale-95 cursor-pointer flex items-center justify-center"
-              title="在庫を1増やす"
-            >＋</button>
-            <button
-              type="button"
-              class="ml-1 p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-xs font-bold"
-              title="削除"
-            >✕</button>
-          </div>
-        `;
-
-        const [minusBtn, plusBtn, delBtn] = row.querySelectorAll('button');
-        minusBtn.addEventListener('click', () => {
-          item.qty = Math.max(0, (Number(item.qty) || 0) - 1);
-          saveState();
-          renderInventoryView();
-        });
-
-        plusBtn.addEventListener('click', () => {
-          item.qty = (Number(item.qty) || 0) + 1;
-          saveState();
-          renderInventoryView();
-        });
-
-        delBtn.addEventListener('click', () => {
-          state.inventoryItems = state.inventoryItems.filter((x) => x.id !== item.id);
-          saveState();
-          renderInventoryView();
-          showToast(`「${item.name}」を削除しました`);
-        });
-
-        container.appendChild(row);
-      });
-    }
-
-    document.getElementById('inventory-filter-low-btn').addEventListener('click', () => {
-      onlyLowStockFilter = !onlyLowStockFilter;
-      renderInventoryView();
-    });
-
-    document.getElementById('copy-shopping-list-btn').addEventListener('click', async () => {
-      const items = Array.isArray(state.inventoryItems) ? state.inventoryItems : [];
-      const lowItems = items.filter((it) => (Number(it.qty) || 0) <= (Number(it.minQty) || 0));
-      if (lowItems.length === 0) {
-        showToast('現在、要補充のアイテムはありません');
-        return;
-      }
-      const text = lowItems
-        .map((it) => `・${it.name}（残${it.qty}${it.unit}${it.memo ? ` / ${it.memo}` : ''}）`)
-        .join('\n');
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast(`要補充リスト ${lowItems.length}件をクリップボードにコピーしました`);
-      } catch (e) {
-        showToast('コピーに失敗しました');
-      }
-    });
-
-    document.getElementById('inventory-add-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const category = document.getElementById('inv-category').value;
-      const nameInput = document.getElementById('inv-name');
-      const qtyInput = document.getElementById('inv-qty');
-      const unitInput = document.getElementById('inv-unit');
-      const minQtyInput = document.getElementById('inv-min-qty');
-      const memoInput = document.getElementById('inv-memo');
-
-      const name = nameInput.value.trim();
-      if (!name) return;
-
-      state.inventoryItems.unshift({
-        id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        category,
-        name,
-        qty: Math.max(0, Math.round(Number(qtyInput.value) || 0)),
-        minQty: Math.max(0, Math.round(Number(minQtyInput.value) || 0)),
-        unit: (unitInput.value || '個').trim(),
-        memo: memoInput.value.trim()
-      });
-
-      nameInput.value = '';
-      qtyInput.value = '1';
-      memoInput.value = '';
-
-      saveState();
-      renderInventoryView();
-      showToast(`在庫に「${name}」を追加しました`);
-    });
-
-    // =========================================================================
-    // レシートAI解析・スプレッドシート連携・入出力
-    // =========================================================================
-    let latestReceiptParsed = null;
-
-    function resizeImageToBase64(file, maxDim = 2560, quality = 0.95) {
+    function resizeImageToBase64(file, maxEdge = 1200, quality = 0.85) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onerror = () => reject(new Error('ファイル読み込みエラー'));
         reader.onload = () => {
           const img = new Image();
-          img.onerror = () => reject(new Error('画像デコードエラー'));
           img.onload = () => {
             let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
+            if (width > maxEdge || height > maxEdge) {
               if (width > height) {
-                height = Math.round((height * maxDim) / width);
-                width = maxDim;
+                height = Math.round((height * maxEdge) / width);
+                width = maxEdge;
               } else {
-                width = Math.round((width * maxDim) / height);
-                height = maxDim;
+                width = Math.round((width * maxEdge) / height);
+                height = maxEdge;
               }
             }
             const canvas = document.createElement('canvas');
@@ -5810,286 +5037,336 @@
             canvas.height = height;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, width, height);
-            const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-            const dataUrl = canvas.toDataURL(mimeType, quality);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
             const base64Data = dataUrl.split(',')[1];
-            resolve({ base64Data, mimeType, dataUrl });
+            resolve({ dataUrl, base64Data, mimeType: 'image/jpeg' });
           };
+          img.onerror = reject;
           img.src = reader.result;
         };
+        reader.onerror = reject;
         reader.readAsDataURL(file);
       });
     }
 
     function guessCategoryFromReceiptText(text) {
-      const t = (text || '').toLowerCase();
-      if (/suica|icoca|pasmo|jr|地下鉄|バス|タクシー|鉄道|高速|駐車|ガソリン|交通/.test(t)) {
+      const lower = (text || '').toLowerCase();
+      if (/jr|鉄道|メトロ|バス|タクシー|suica|pasmo|icoca|ガソリン|駐車場|高速/.test(lower)) {
         return { categoryKey: 'living_transport', itemName: '交通費' };
       }
-      if (/docomo|au|softbank|rakuten|uq|ahamo|povo|通信|携帯|ネット|wi-?fi/.test(t)) {
-        return { categoryKey: 'fixed_housing_comms', itemName: '通信費' };
-      }
-      if (/netflix|spotify|youtube|amazon|apple|google|サブスク|課金|ゲーム/.test(t)) {
-        return { categoryKey: 'subs_entertainment', itemName: '課金' };
-      }
-      if (/居酒屋|飲み会|カフェ|スターバックス|ランチ|ディナー|プレゼント|映画|カラオケ/.test(t)) {
+      if (/カフェ|スタバ|スターバックス|ドトール|タリーズ|居酒屋|レストラン|焼肉|寿司|ラーメン|マック|マクドナルド|ケンタッキー|サイゼリヤ/.test(lower)) {
         return { categoryKey: 'free_and_social', itemName: '交流費' };
       }
-      if (/スーパー|イオン|セブン|ローソン|ファミマ|ドラッグ|薬局|食品|弁当|日用品|生活/.test(t)) {
+      if (/apple|google|app store|playstation|nintendo|steam|課金/.test(lower)) {
+        return { categoryKey: 'subs_entertainment', itemName: '課金' };
+      }
+      if (/netflix|spotify|amazon prime|youtube|サブスク/.test(lower)) {
+        return { categoryKey: 'subs_entertainment', itemName: 'サブスク' };
+      }
+      if (/セブン|ローソン|ファミマ|ファミリーマート|ミニストップ|イオン|スーパー|ドラッグ|マツキヨ|ウエルシア|ダイソー|セリア|無印|ユニクロ/.test(lower)) {
         return { categoryKey: 'living_transport', itemName: '生活費' };
       }
       return { categoryKey: 'free_and_social', itemName: '自由費' };
     }
 
-    async function analyzeReceiptFile(file) {
+    function extractReceiptDataFromRawText(rawText) {
+      const lines = rawText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+
+      let storeName = '';
+      for (const line of lines.slice(0, 5)) {
+        if (!/領収|レシート|電話|tel|登録番号|^[0-9\-\/\s:：]+$/i.test(line) && line.length >= 2) {
+          storeName = line.slice(0, 24);
+          break;
+        }
+      }
+
+      let extractedDate = getTodayDateString();
+      const dateMatch = rawText.match(/(20\d{2})[年\/\-\.](\d{1,2})[月\/\-\.](\d{1,2})/);
+      if (dateMatch) {
+        const y = dateMatch[1];
+        const m = String(dateMatch[2]).padStart(2, '0');
+        const d = String(dateMatch[3]).padStart(2, '0');
+        extractedDate = `${y}-${m}-${d}`;
+      }
+
+      let extractedTime = getCurrentTimeString();
+      const timeMatch = rawText.match(/([01]?\d|2[0-3])[:：時]([0-5]\d)/);
+      if (timeMatch) {
+        extractedTime = `${String(timeMatch[1]).padStart(2, '0')}:${timeMatch[2]}`;
+      }
+
+      let totalAmount = 0;
+      for (const line of lines) {
+        if (/合計|お買上|お支払|領収|税込計|請求/.test(line) && !/小計|税|お釣|預り/.test(line)) {
+          const nums = line.replace(/,/g, '').match(/\d{2,7}/g);
+          if (nums) {
+            const candidate = Math.max(...nums.map(Number));
+            if (candidate > 0 && candidate < 2000000) {
+              totalAmount = candidate;
+            }
+          }
+        }
+      }
+
+      if (totalAmount === 0) {
+        const allYenMatches = rawText.replace(/,/g, '').match(/[¥￥]\s*(\d{2,7})/g);
+        if (allYenMatches) {
+          const vals = allYenMatches.map((s) => Number(s.replace(/[^\d]/g, ''))).filter((n) => n > 0 && n < 2000000);
+          if (vals.length > 0) totalAmount = Math.max(...vals);
+        }
+      }
+
+      const guessed = guessCategoryFromReceiptText(`${storeName} ${rawText}`);
+      return {
+        date: extractedDate,
+        time: extractedTime,
+        categoryKey: guessed.categoryKey,
+        itemName: guessed.itemName,
+        amount: totalAmount || 1000,
+        memo: storeName ? `${storeName}（レシート読取）` : 'レシート画像から読取',
+        storeName: storeName || '店舗名不明'
+      };
+    }
+
+    async function loadTesseractIfNeeded() {
+      if (window.Tesseract) return window.Tesseract;
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.onload = () => resolve(window.Tesseract);
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function handleReceiptImageSelected(file) {
       if (!file) return;
+
       const panel = document.getElementById('receipt-ai-panel');
       const previewImg = document.getElementById('receipt-preview-img');
-      const badge = document.getElementById('receipt-status-badge');
+      const statusBadge = document.getElementById('receipt-status-badge');
       const storeLabel = document.getElementById('receipt-store-label');
       const summaryEl = document.getElementById('receipt-ai-summary');
       const actionsEl = document.getElementById('receipt-ai-actions');
 
       panel.classList.remove('hidden');
       actionsEl.classList.add('hidden');
-      badge.textContent = 'AI解析中...';
-      badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-950';
+      statusBadge.textContent = 'AI解析中...';
+      statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-950 animate-pulse';
       storeLabel.textContent = '';
-      summaryEl.textContent = 'レシート画像から合計金額・日付・店舗名を読み取っています...';
-      latestReceiptParsed = null;
+      summaryEl.textContent = 'レシート画像から金額・日付・店舗名を自動抽出しています...';
 
       try {
-        const { base64Data, mimeType, dataUrl } = await resizeImageToBase64(file, 1280, 0.85);
+        const { dataUrl } = await resizeImageToBase64(file);
         previewImg.src = dataUrl;
 
-        const todayStr = getTodayDateString();
-        const defaultMonthDate = todayStr.startsWith(state.selectedMonth) ? todayStr : `${state.selectedMonth}-01`;
+        const Tesseract = await loadTesseractIfNeeded();
+        const result = await Tesseract.recognize(dataUrl, 'jpn+eng');
+        const ocrText = (result && result.data && result.data.text) ? result.data.text : '';
+        const parsed = extractReceiptDataFromRawText(ocrText);
 
-        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    inlineData: {
-                      mimeType,
-                      data: base64Data
-                    }
-                  },
-                  {
-                    text: `このレシート画像を読み取り、次のJSON形式のみで回答してください。余分な文章やマークダウン記号は不要です。
-{"storeName":"店舗名","date":"YYYY-MM-DD（不明なら${defaultMonthDate}）","amount":合計金額の数値,"summary":"主な購入品目の短い要約"}`
-                  }
-                ]
-              }
-            ]
-          })
-        });
+        latestParsedReceipt = parsed;
+        const catMeta = getCategoryMeta(parsed.categoryKey);
 
-        if (!response.ok) {
-          throw new Error(`API応答エラー (${response.status})`);
-        }
-
-        const data = await response.json();
-        const rawText =
-          data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) {
-          throw new Error('レシート情報の構造化に失敗しました');
-        }
-
-        const parsedJson = JSON.parse(jsonMatch[0]);
-        const amount = Math.max(0, Math.round(Number(parsedJson.amount) || 0));
-        const storeName = (parsedJson.storeName || 'レシート店舗').toString().trim();
-        const parsedDate =
-          typeof parsedJson.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsedJson.date)
-            ? parsedJson.date
-            : defaultMonthDate;
-        const summaryText = (parsedJson.summary || '').toString().trim();
-        const guessed = guessCategoryFromReceiptText(`${storeName} ${summaryText}`);
-
-        latestReceiptParsed = {
-          date: parsedDate,
-          time: getCurrentTimeString(),
-          categoryKey: guessed.categoryKey,
-          itemName: guessed.itemName,
-          amount,
-          memo: [storeName, summaryText].filter(Boolean).join(' / ')
-        };
-
-        badge.textContent = '✓ AI読み取り完了';
-        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900';
-        storeLabel.textContent = storeName;
-        summaryEl.textContent = `日付：${parsedDate} ／ 合計：${formatYen(amount)} ／ 推定項目：${guessed.itemName}${summaryText ? `（${summaryText}）` : ''}`;
+        statusBadge.textContent = '✓ 読取完了';
+        statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900';
+        storeLabel.textContent = parsed.storeName;
+        summaryEl.innerHTML = `
+          日付・時刻：<strong>${parsed.date} ${parsed.time}</strong> ／ 推定項目：<strong>${catMeta.label}・${parsed.itemName}</strong> ／ 合計金額：<strong class="text-base text-stone-900">${formatYen(parsed.amount)}</strong>
+        `;
         actionsEl.classList.remove('hidden');
+
+        applyReceiptToForm(parsed);
       } catch (err) {
-        console.warn('レシートAI解析フォールバック:', err);
-        const fallbackDate = getTodayDateString().startsWith(state.selectedMonth)
-          ? getTodayDateString()
-          : `${state.selectedMonth}-01`;
-        latestReceiptParsed = {
-          date: fallbackDate,
+        console.warn('レシート解析エラー:', err);
+        const fallback = {
+          date: getTodayDateString(),
           time: getCurrentTimeString(),
           categoryKey: 'living_transport',
           itemName: '生活費',
-          amount: 0,
-          memo: file.name || 'レシート画像'
+          amount: 1000,
+          memo: 'レシート画像添付（金額を確認して記入）',
+          storeName: '画像添付済み'
         };
-        badge.textContent = '手動確認モード';
-        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-stone-200 text-stone-800';
-        storeLabel.textContent = file.name;
-        summaryEl.textContent = '自動読み取りを完了できなかったため、下のフォームで金額と項目名を入力して記入してください。';
+        latestParsedReceipt = fallback;
+        statusBadge.textContent = '手動確認';
+        statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-stone-200 text-stone-800';
+        storeLabel.textContent = 'レシート画像セット完了';
+        summaryEl.textContent = '画像の文字が読み取りづらかったため、下のフォームで金額を確認して「記入する」を押してください。';
         actionsEl.classList.remove('hidden');
+        applyReceiptToForm(fallback);
       }
     }
 
+    function applyReceiptToForm(parsed) {
+      if (!parsed) return;
+      document.getElementById('entry-date').value = parsed.date;
+      document.getElementById('entry-time').value = parsed.time || getCurrentTimeString();
+      document.getElementById('entry-category').value = parsed.categoryKey;
+      document.getElementById('entry-item-name').value = parsed.itemName;
+      document.getElementById('entry-amount').value = parsed.amount;
+      document.getElementById('entry-memo').value = parsed.memo;
+    }
+
     document.getElementById('receipt-camera-input').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (file) analyzeReceiptFile(file);
-      e.target.value = '';
+      if (e.target.files && e.target.files[0]) {
+        handleReceiptImageSelected(e.target.files[0]);
+        e.target.value = '';
+      }
     });
 
     document.getElementById('receipt-file-input').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (file) analyzeReceiptFile(file);
-      e.target.value = '';
+      if (e.target.files && e.target.files[0]) {
+        handleReceiptImageSelected(e.target.files[0]);
+        e.target.value = '';
+      }
     });
 
     document.getElementById('close-receipt-panel-btn').addEventListener('click', () => {
       document.getElementById('receipt-ai-panel').classList.add('hidden');
-      latestReceiptParsed = null;
     });
 
     document.getElementById('apply-receipt-to-form-btn').addEventListener('click', () => {
-      if (!latestReceiptParsed) return;
-      document.getElementById('entry-date').value = latestReceiptParsed.date;
-      document.getElementById('entry-time').value = latestReceiptParsed.time || getCurrentTimeString();
-      document.getElementById('entry-category').value = latestReceiptParsed.categoryKey;
-      document.getElementById('entry-item-name').value = latestReceiptParsed.itemName;
-      document.getElementById('entry-amount').value = latestReceiptParsed.amount > 0 ? String(latestReceiptParsed.amount) : '';
-      document.getElementById('entry-memo').value = latestReceiptParsed.memo;
+      if (!latestParsedReceipt) return;
+      applyReceiptToForm(latestParsedReceipt);
       document.getElementById('entry-amount').focus();
-      showToast('レシート内容をフォームに反映しました');
+      showToast('フォームに反映しました。金額を確認して記入してください');
     });
 
     document.getElementById('direct-add-receipt-btn').addEventListener('click', () => {
-      if (!latestReceiptParsed) return;
-      if (!latestReceiptParsed.amount || latestReceiptParsed.amount <= 0) {
-        document.getElementById('entry-date').value = latestReceiptParsed.date;
-        document.getElementById('entry-time').value = latestReceiptParsed.time || getCurrentTimeString();
-        document.getElementById('entry-category').value = latestReceiptParsed.categoryKey;
-        document.getElementById('entry-item-name').value = latestReceiptParsed.itemName;
-        document.getElementById('entry-memo').value = latestReceiptParsed.memo;
-        document.getElementById('entry-amount').focus();
-        showToast('金額を入力してから記入してください');
-        return;
-      }
-
+      if (!latestParsedReceipt) return;
       addLedgerEntry({
-        date: latestReceiptParsed.date,
-        time: latestReceiptParsed.time || getCurrentTimeString(),
-        categoryKey: latestReceiptParsed.categoryKey,
-        itemName: latestReceiptParsed.itemName,
-        amount: latestReceiptParsed.amount,
-        memo: latestReceiptParsed.memo,
+        date: latestParsedReceipt.date,
+        time: latestParsedReceipt.time || getCurrentTimeString(),
+        categoryKey: latestParsedReceipt.categoryKey,
+        itemName: latestParsedReceipt.itemName,
+        amount: latestParsedReceipt.amount,
+        memo: latestParsedReceipt.memo,
         source: 'レシートAI'
       });
-
       document.getElementById('receipt-ai-panel').classList.add('hidden');
-      latestReceiptParsed = null;
-      showToast('レシート明細を家計簿に記入しました');
+      showToast(`レシート内容（${formatYen(latestParsedReceipt.amount)}）を家計簿に記入しました`);
     });
 
+    // =========================================================================
+    // Googleスプレッドシート記入機能
+    // =========================================================================
     function updateSheetsStatusIndicator() {
       const dot = document.getElementById('sheets-status-dot');
       if (!dot) return;
       if (state.gasWebAppUrl) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-600';
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-stone-400';
       }
     }
 
-    async function syncMonthEntriesToSheets() {
-      const monthKey = state.selectedMonth;
-      const entries = getMonthEntries(monthKey);
-      if (entries.length === 0) {
-        showToast('スプレッドシートに記入する明細がありません');
-        return;
-      }
-
+    function buildTsvForSheets(monthKey, entries) {
+      const header = ['対象月', '日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法'].join('\t');
       const rows = entries.map((e) => {
         const cat = getCategoryMeta(e.categoryKey);
         return [
           monthKey,
           e.date,
-          e.time || '',
-          cat ? cat.label : e.categoryKey,
+          e.time || '00:00',
+          cat.label,
           e.itemName,
-          Number(e.amount) || 0,
-          e.memo || '',
-          e.source || '手入力'
-        ];
+          e.amount,
+          (e.memo || '').replace(/\t|\n/g, ' '),
+          e.source
+        ].join('\t');
       });
+      return [header, ...rows].join('\n');
+    }
+
+    async function syncEntriesToGoogleSheets() {
+      const monthKey = state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
+      if (entries.length === 0) {
+        showToast('記入する明細がありません');
+        return;
+      }
 
       if (state.gasWebAppUrl) {
+        const unsynced = entries.filter((e) => !e.synced);
+        const targetEntries = unsynced.length > 0 ? unsynced : entries;
+
         try {
+          showToast('Googleスプレッドシートへ送信中...');
+          const payload = {
+            month: monthKey,
+            entries: targetEntries.map((e) => ({
+              date: e.date,
+              time: e.time || '00:00',
+              category: getCategoryMeta(e.categoryKey).label,
+              itemName: e.itemName,
+              amount: e.amount,
+              memo: e.memo,
+              source: e.source
+            }))
+          };
+
           await fetch(state.gasWebAppUrl, {
             method: 'POST',
             mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              month: monthKey,
-              entries: entries.map((e) => {
-                const cat = getCategoryMeta(e.categoryKey);
-                return {
-                  date: e.date,
-                  time: e.time || '',
-                  category: cat ? cat.label : e.categoryKey,
-                  itemName: e.itemName,
-                  amount: Number(e.amount) || 0,
-                  memo: e.memo || '',
-                  source: e.source || '手入力'
-                };
-              })
-            })
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
           });
-          entries.forEach((e) => { e.synced = true; });
+
+          targetEntries.forEach((e) => {
+            e.synced = true;
+          });
           saveState();
           renderLedgerView();
-          showToast(`${monthKey} の明細 ${entries.length}件をスプレッドシートへ送信しました`);
+          showToast(`スプレッドシートに ${targetEntries.length}件 記入しました`);
           return;
         } catch (err) {
-          console.warn('GAS送信エラー:', err);
-          showToast('送信に失敗したため、貼り付け用データをコピーします');
+          console.warn('スプレッドシート送信エラー:', err);
+          showToast('送信に失敗したためクリップボードにコピーします');
         }
       }
 
-      const tsvText = rows.map((r) => r.join('\t')).join('\n');
+      const tsvText = buildTsvForSheets(monthKey, entries);
       try {
         await navigator.clipboard.writeText(tsvText);
-        entries.forEach((e) => { e.synced = true; });
-        saveState();
-        renderLedgerView();
-        showToast(`スプレッドシート貼付用データ（${entries.length}件）をコピーしました！A1セルでCtrl/Cmd+Vで貼り付けできます`);
+        showToast(`スプレッドシート用データをコピーしました（${entries.length}件・Ctrl+Vで貼付可）`);
       } catch (e) {
-        openConfirmDialog({
-          title: 'スプレッドシート貼り付け用データ',
-          message: `以下のデータをコピーしてスプレッドシートに貼り付けてください：\n\n${tsvText}`,
-          buttons: [{ label: '閉じる' }]
-        });
+        const ta = document.createElement('textarea');
+        ta.value = tsvText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(`スプレッドシート用データをコピーしました（${entries.length}件）`);
       }
+
+      openConfirmDialog({
+        title: 'スプレッドシート用データをコピーしました',
+        message: '今月の家計簿データをスプレッドシート形式（TSV）でコピーしました。\n新しいGoogleスプレッドシートを開いて「貼り付け（Ctrl+V / Cmd+V）」するとそのまま表になります。',
+        buttons: [
+          {
+            label: '閉じる',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer'
+          },
+          {
+            label: '新規スプレッドシートを開く ↗',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 cursor-pointer',
+            onClick: () => {
+              window.open('https://sheets.new', '_blank', 'noopener,noreferrer');
+            }
+          }
+        ]
+      });
     }
 
-    document.getElementById('sync-sheets-btn').addEventListener('click', syncMonthEntriesToSheets);
+    document.getElementById('sync-sheets-btn').addEventListener('click', syncEntriesToGoogleSheets);
 
     const sheetsModal = document.getElementById('sheets-modal');
-    const gasUrlInput = document.getElementById('gas-url-input');
-
     document.getElementById('open-sheets-config-btn').addEventListener('click', () => {
-      gasUrlInput.value = state.gasWebAppUrl || '';
+      document.getElementById('gas-url-input').value = state.gasWebAppUrl || '';
       sheetsModal.classList.remove('hidden');
       sheetsModal.classList.add('flex');
     });
@@ -6102,24 +5379,846 @@
     document.getElementById('close-sheets-modal-btn').addEventListener('click', closeSheetsModal);
     document.getElementById('cancel-sheets-modal-btn').addEventListener('click', closeSheetsModal);
 
+    document.getElementById('save-gas-url-btn').addEventListener('click', () => {
+      state.gasWebAppUrl = document.getElementById('gas-url-input').value.trim();
+      saveState();
+      updateSheetsStatusIndicator();
+      closeSheetsModal();
+      showToast(state.gasWebAppUrl ? 'スプレッドシート自動連携URLを保存しました' : '連携URLを解除しました');
+    });
+
     document.getElementById('copy-gas-code-btn').addEventListener('click', async () => {
       const code = document.getElementById('gas-sample-code').textContent;
       try {
         await navigator.clipboard.writeText(code);
         showToast('Apps Scriptコードをコピーしました');
       } catch (e) {
+        showToast('コードのコピーに失敗しました');
+      }
+    });
+
+    // =========================================================================
+    // VIEW 3: タイムライン（曜日別ルーティン・1分単位・時間帯色グラデーション）
+    // =========================================================================
+    const WEEKDAY_META = [
+      { key: 'mon', short: '月', label: '月曜日' },
+      { key: 'tue', short: '火', label: '火曜日' },
+      { key: 'wed', short: '水', label: '水曜日' },
+      { key: 'thu', short: '木', label: '木曜日' },
+      { key: 'fri', short: '金', label: '金曜日' },
+      { key: 'sat', short: '土', label: '土曜日' },
+      { key: 'sun', short: '日', label: '日曜日' }
+    ];
+
+    const REPEAT_RULE_LABELS = {
+      weekly: '毎週この曜日',
+      weekdays: '毎週 平日',
+      daily: '毎日',
+      once: '今週のみ'
+    };
+
+    const TIME_COLOR_ANCHORS = [
+      { min: 0, rgb: [216, 180, 254], label: '24:00' },
+      { min: 180, rgb: [186, 230, 253], label: '3:00' },
+      { min: 360, rgb: [125, 211, 252], label: '6:00' },
+      { min: 540, rgb: [110, 231, 183], label: '9:00' },
+      { min: 720, rgb: [253, 224, 71], label: '12:00' },
+      { min: 900, rgb: [253, 164, 175], label: '15:00' },
+      { min: 1080, rgb: [253, 186, 116], label: '18:00' },
+      { min: 1260, rgb: [147, 197, 253], label: '21:00' },
+      { min: 1440, rgb: [216, 180, 254], label: '24:00' }
+    ];
+
+    function timeStrToMinutes(timeStr) {
+      if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return 0;
+      const [h, m] = timeStr.split(':').map(Number);
+      return (h * 60) + m;
+    }
+
+    function getTimeGradientStyle(timeStr) {
+      const mins = Math.max(0, Math.min(1440, timeStrToMinutes(timeStr)));
+      let prev = TIME_COLOR_ANCHORS[0];
+      let next = TIME_COLOR_ANCHORS[TIME_COLOR_ANCHORS.length - 1];
+
+      for (let i = 0; i < TIME_COLOR_ANCHORS.length - 1; i++) {
+        if (mins >= TIME_COLOR_ANCHORS[i].min && mins <= TIME_COLOR_ANCHORS[i + 1].min) {
+          prev = TIME_COLOR_ANCHORS[i];
+          next = TIME_COLOR_ANCHORS[i + 1];
+          break;
+        }
+      }
+
+      const span = Math.max(1, next.min - prev.min);
+      const t = (mins - prev.min) / span;
+      const distFromAnchor = Math.min(mins - prev.min, next.min - mins);
+      const fadeRatio = Math.min(1, distFromAnchor / 90);
+
+      const baseR = prev.rgb[0] + (next.rgb[0] - prev.rgb[0]) * t;
+      const baseG = prev.rgb[1] + (next.rgb[1] - prev.rgb[1]) * t;
+      const baseB = prev.rgb[2] + (next.rgb[2] - prev.rgb[2]) * t;
+
+      const lighten = fadeRatio * 0.48;
+      const r = Math.round(baseR + (255 - baseR) * lighten);
+      const g = Math.round(baseG + (255 - baseG) * lighten);
+      const b = Math.round(baseB + (255 - baseB) * lighten);
+
+      const br = Math.max(0, r - 36);
+      const bg = Math.max(0, g - 36);
+      const bb = Math.max(0, b - 36);
+
+      return {
+        bgCss: `rgba(${r}, ${g}, ${b}, 0.72)`,
+        borderCss: `rgba(${br}, ${bg}, ${bb}, 0.75)`
+      };
+    }
+
+    function getTodayWeekdayKey() {
+      const keys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+      return keys[new Date().getDay()] || 'mon';
+    }
+
+    function renderTimelineWeekdayTabs() {
+      const container = document.getElementById('timeline-weekday-tabs');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const todayKey = getTodayWeekdayKey();
+      WEEKDAY_META.forEach((wd) => {
+        const isSelected = state.selectedWeekday === wd.key;
+        const isToday = wd.key === todayKey;
+        const count = (state.timelineByWeekday[wd.key] || []).length;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `py-2 px-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+          isSelected
+            ? 'bg-stone-900 text-white shadow-xs'
+            : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
+        }`;
+
+        btn.innerHTML = `
+          <span class="flex items-center gap-1">
+            <span>${wd.short}</span>
+            ${isToday ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-400' : 'bg-teal-600'}" title="今日"></span>` : ''}
+          </span>
+          <span class="text-[10px] tabular-nums ${isSelected ? 'text-stone-300' : 'text-stone-400'}">${count}件</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          state.selectedWeekday = wd.key;
+          saveState();
+          renderTimelineView();
+        });
+
+        container.appendChild(btn);
+      });
+    }
+
+    function updateTimelineNowStatus() {
+      const statusEl = document.getElementById('timeline-now-status');
+      if (!statusEl) return;
+      const todayKey = getTodayWeekdayKey();
+      const todayItems = [...(state.timelineByWeekday[todayKey] || [])].sort(
+        (a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime)
+      );
+
+      if (todayItems.length === 0) {
+        statusEl.textContent = '今日のルーティンは未登録です';
+        return;
+      }
+
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+
+      let activeItem = null;
+      let nextItem = null;
+
+      for (const item of todayItems) {
+        const s = timeStrToMinutes(item.startTime);
+        const e = item.endTime ? timeStrToMinutes(item.endTime) : s + 30;
+        if (nowMins >= s && nowMins < e) {
+          activeItem = item;
+          break;
+        }
+        if (s > nowMins && !nextItem) {
+          nextItem = item;
+        }
+      }
+
+      if (activeItem) {
+        statusEl.textContent = `現在進行中：${activeItem.startTime}〜 ${activeItem.title}`;
+      } else if (nextItem) {
+        const diff = timeStrToMinutes(nextItem.startTime) - nowMins;
+        statusEl.textContent = `次の予定（あと${diff}分）：${nextItem.startTime} ${nextItem.title}`;
+      } else {
+        statusEl.textContent = '本日のルーティンはすべて完了時間帯です';
+      }
+    }
+
+    function renderTimelineView() {
+      renderTimelineWeekdayTabs();
+      updateTimelineNowStatus();
+
+      const wdMeta = WEEKDAY_META.find((w) => w.key === state.selectedWeekday) || WEEKDAY_META[0];
+      const items = state.timelineByWeekday[wdMeta.key] || [];
+
+      document.getElementById('tl-form-heading').textContent = `${wdMeta.label}のルーティンを追加する（1分単位）`;
+      document.getElementById('tl-list-title').textContent = `${wdMeta.label}のタイムライン`;
+      document.getElementById('tl-count-badge').textContent = `${items.length}件`;
+
+      const listEl = document.getElementById('timeline-items-list');
+      listEl.innerHTML = '';
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 text-center space-y-2 border border-dashed border-stone-200 rounded-xl">
+            <p class="text-sm text-stone-500">${wdMeta.label}のタイムラインはまだ登録されていません。</p>
+            <p class="text-xs text-stone-400">上のフォームから1分単位で予定を追加するか、「別曜日からコピー」で一括反映できます。</p>
+          </div>
+        `;
+        return;
+      }
+
+      const sorted = [...items].sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
+      const todayKey = getTodayWeekdayKey();
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+
+      sorted.forEach((item) => {
+        const grad = getTimeGradientStyle(item.startTime);
+        const startMins = timeStrToMinutes(item.startTime);
+        const endMins = item.endTime ? timeStrToMinutes(item.endTime) : startMins + 30;
+        const isNowActive = wdMeta.key === todayKey && nowMins >= startMins && nowMins < endMins;
+
+        const card = document.createElement('div');
+        card.style.backgroundColor = grad.bgCss;
+        card.style.borderColor = isNowActive ? '#0f766e' : grad.borderCss;
+        card.className = `rounded-xl border-2 px-3.5 py-3 flex items-center justify-between gap-3 transition-all animate-fade-in ${
+          isNowActive ? 'ring-2 ring-teal-600/40 shadow-sm' : ''
+        } ${item.done ? 'opacity-65' : ''}`;
+
+        const timeLabel = item.endTime ? `${item.startTime} 〜 ${item.endTime}` : `${item.startTime}`;
+        const repeatText = REPEAT_RULE_LABELS[item.repeatRule] || '毎週';
+
+        card.innerHTML = `
+          <div class="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+            <input
+              type="checkbox"
+              ${item.done ? 'checked' : ''}
+              class="tl-done-checkbox mt-1 sm:mt-0 w-4 h-4 rounded accent-stone-900 cursor-pointer shrink-0"
+              title="完了チェック"
+            />
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs sm:text-sm font-extrabold tabular-nums text-stone-950 bg-white/85 px-2.5 py-0.5 rounded-lg border border-stone-900/10">
+                  ${timeLabel}
+                </span>
+                <span class="text-sm sm:text-base font-bold text-stone-950 ${item.done ? 'line-through' : ''}">
+                  ${item.title}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/75 text-stone-800 border border-stone-900/10">
+                  🔁 ${repeatText}
+                </span>
+                ${isNowActive ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-800 text-white">● 今ここ</span>' : ''}
+              </div>
+              ${item.memo ? `<p class="text-xs text-stone-800/90 mt-1 font-medium">${item.memo}</p>` : ''}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="tl-del-btn p-1.5 rounded-lg bg-white/70 text-stone-600 hover:text-rose-700 hover:bg-white transition-colors cursor-pointer shrink-0"
+            title="この予定を削除"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        `;
+
+        card.querySelector('.tl-done-checkbox').addEventListener('change', (e) => {
+          item.done = e.target.checked;
+          saveState();
+          renderTimelineView();
+        });
+
+        card.querySelector('.tl-del-btn').addEventListener('click', () => {
+          state.timelineByWeekday[wdMeta.key] = (state.timelineByWeekday[wdMeta.key] || []).filter((x) => x.id !== item.id);
+          saveState();
+          renderTimelineView();
+          showToast(`「${item.title}」を削除しました`);
+        });
+
+        listEl.appendChild(card);
+      });
+    }
+
+    document.getElementById('tl-set-now-btn').addEventListener('click', () => {
+      document.getElementById('tl-start-time').value = getCurrentTimeString();
+    });
+
+    document.getElementById('timeline-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const startTime = document.getElementById('tl-start-time').value;
+      const endTime = document.getElementById('tl-end-time').value;
+      const repeatRule = document.getElementById('tl-repeat-rule').value;
+      const title = document.getElementById('tl-title').value.trim();
+      const memo = document.getElementById('tl-memo').value.trim();
+      if (!startTime || !title) return;
+
+      const targetWeekdays =
+        repeatRule === 'daily'
+          ? ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+          : repeatRule === 'weekdays'
+          ? ['mon', 'tue', 'wed', 'thu', 'fri']
+          : [state.selectedWeekday];
+
+      targetWeekdays.forEach((wk) => {
+        if (!Array.isArray(state.timelineByWeekday[wk])) state.timelineByWeekday[wk] = [];
+        state.timelineByWeekday[wk].push({
+          id: `tl_${wk}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          startTime,
+          endTime: endTime || '',
+          repeatRule,
+          title,
+          memo,
+          done: false
+        });
+      });
+
+      document.getElementById('tl-title').value = '';
+      document.getElementById('tl-memo').value = '';
+      saveState();
+      renderTimelineView();
+
+      if (targetWeekdays.length > 1) {
+        showToast(`「${title}」（${startTime}）を${targetWeekdays.length}曜日分まとめて登録しました`);
+      } else {
+        showToast(`「${title}」（${startTime}）をタイムラインに追加しました`);
+      }
+    });
+
+    function cloneTimelineItemsToWeekdays(targetKeys) {
+      const sourceItems = state.timelineByWeekday[state.selectedWeekday] || [];
+      if (sourceItems.length === 0) {
+        showToast('コピー元の予定がまだ登録されていません');
+        return;
+      }
+      targetKeys.forEach((wk) => {
+        if (wk === state.selectedWeekday) return;
+        state.timelineByWeekday[wk] = sourceItems.map((item, idx) => ({
+          ...item,
+          id: `tl_${wk}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          done: false
+        }));
+      });
+      saveState();
+      renderTimelineView();
+    }
+
+    document.getElementById('tl-copy-weekdays-btn').addEventListener('click', () => {
+      const wdMeta = WEEKDAY_META.find((w) => w.key === state.selectedWeekday);
+      openConfirmDialog({
+        title: '平日（月〜金）に繰り返し反映',
+        message: `現在表示中の「${wdMeta.label}」のタイムライン内容を、月曜〜金曜のすべての平日にコピーして反映しますか？`,
+        buttons: [
+          { label: 'キャンセル' },
+          {
+            label: '平日に反映する',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer',
+            onClick: () => {
+              cloneTimelineItemsToWeekdays(['mon', 'tue', 'wed', 'thu', 'fri']);
+              showToast('平日（月〜金）にタイムラインを反映しました');
+            }
+          }
+        ]
+      });
+    });
+
+    document.getElementById('tl-copy-alldays-btn').addEventListener('click', () => {
+      const wdMeta = WEEKDAY_META.find((w) => w.key === state.selectedWeekday);
+      openConfirmDialog({
+        title: '全曜日（毎日）に繰り返し反映',
+        message: `現在表示中の「${wdMeta.label}」のタイムライン内容を、月曜〜日曜のすべての曜日に反映しますか？`,
+        buttons: [
+          { label: 'キャンセル' },
+          {
+            label: '全曜日に反映する',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer',
+            onClick: () => {
+              cloneTimelineItemsToWeekdays(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+              showToast('全曜日（毎日）にタイムラインを反映しました');
+            }
+          }
+        ]
+      });
+    });
+
+    document.getElementById('tl-copy-from-btn').addEventListener('click', () => {
+      const currentWd = WEEKDAY_META.find((w) => w.key === state.selectedWeekday);
+      const otherDays = WEEKDAY_META.filter((w) => w.key !== state.selectedWeekday);
+      openConfirmDialog({
+        title: `${currentWd.label}へ別曜日からコピー`,
+        message: `どの曜日のタイムラインを「${currentWd.label}」にコピーしますか？`,
+        buttons: [
+          ...otherDays.map((wd) => ({
+            label: `${wd.short}曜 (${(state.timelineByWeekday[wd.key] || []).length}件)`,
+            className: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-100 text-stone-800 hover:bg-stone-200 cursor-pointer',
+            onClick: () => {
+              const src = state.timelineByWeekday[wd.key] || [];
+              state.timelineByWeekday[state.selectedWeekday] = src.map((item, idx) => ({
+                ...item,
+                id: `tl_${state.selectedWeekday}_${Date.now()}_${idx}`,
+                done: false
+              }));
+              saveState();
+              renderTimelineView();
+              showToast(`${wd.label}から${currentWd.label}へコピーしました`);
+            }
+          })),
+          { label: '閉じる' }
+        ]
+      });
+    });
+
+    document.getElementById('tl-reset-checks-btn').addEventListener('click', () => {
+      const items = state.timelineByWeekday[state.selectedWeekday] || [];
+      items.forEach((item) => {
+        item.done = false;
+      });
+      saveState();
+      renderTimelineView();
+      showToast('完了チェックをリセットしました');
+    });
+
+    document.getElementById('tl-clear-day-btn').addEventListener('click', () => {
+      const wdMeta = WEEKDAY_META.find((w) => w.key === state.selectedWeekday);
+      const items = state.timelineByWeekday[state.selectedWeekday] || [];
+      if (items.length === 0) {
+        showToast('削除する予定がありません');
+        return;
+      }
+      openConfirmDialog({
+        title: `${wdMeta.label}の予定を全削除`,
+        message: `${wdMeta.label}に登録されている ${items.length}件 の予定をすべて削除しますか？`,
+        buttons: [
+          { label: 'キャンセル' },
+          {
+            label: '削除する',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
+            onClick: () => {
+              state.timelineByWeekday[state.selectedWeekday] = [];
+              saveState();
+              renderTimelineView();
+              showToast(`${wdMeta.label}の予定を全削除しました`);
+            }
+          }
+        ]
+      });
+    });
+
+    // =========================================================================
+    // VIEW 4: スケジュール（1日ごとの予定管理＆Googleカレンダー反映）
+    // =========================================================================
+    const DAY_SCHED_CATEGORIES = {
+      outing: { label: 'お出かけ・遊び', badgeCls: 'bg-amber-50 text-amber-900 border-amber-200', dot: '#d97706' },
+      work: { label: '仕事・シフト・締切', badgeCls: 'bg-blue-50 text-blue-900 border-blue-200', dot: '#1d4ed8' },
+      anniversary: { label: '記念日・イベント', badgeCls: 'bg-rose-50 text-rose-900 border-rose-200', dot: '#be123c' },
+      errand: { label: '手続き・通院・用事', badgeCls: 'bg-emerald-50 text-emerald-900 border-emerald-200', dot: '#15803d' },
+      other: { label: 'その他', badgeCls: 'bg-stone-100 text-stone-800 border-stone-200', dot: '#57534e' }
+    };
+
+    let showAllDaySchedules = false;
+
+    function addOneDayToDateStr(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + 1);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function buildGoogleCalendarEventUrl(sched) {
+      const startCompact = sched.startDate.replace(/-/g, '');
+      const inclusiveEnd = sched.endDate && sched.endDate >= sched.startDate ? sched.endDate : sched.startDate;
+      const exclusiveEndCompact = addOneDayToDateStr(inclusiveEnd).replace(/-/g, '');
+
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: sched.title,
+        dates: `${startCompact}/${exclusiveEndCompact}`
+      });
+      if (sched.location) params.set('location', sched.location);
+      const catLabel = (DAY_SCHED_CATEGORIES[sched.category] || DAY_SCHED_CATEGORIES.other).label;
+      const detailsText = [sched.memo, `区分: ${catLabel}（予算連動・生活管理手帳）`].filter(Boolean).join('\n');
+      params.set('details', detailsText);
+
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    function formatJapaneseDateWithDay(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+      return `${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}（${dayNames[dt.getDay()]}）`;
+    }
+
+    function renderDayScheduleView() {
+      const monthPicker = document.getElementById('day-sched-month-picker');
+      if (monthPicker) monthPicker.value = state.selectedScheduleMonth;
+
+      const showAllBtn = document.getElementById('day-sched-show-all-btn');
+      if (showAllBtn) {
+        showAllBtn.textContent = showAllDaySchedules ? '月別表示に戻す' : '全期間の予定を表示';
+        showAllBtn.className = showAllDaySchedules
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-900 text-white cursor-pointer'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer';
+      }
+
+      const allItems = state.daySchedules || [];
+      const filtered = showAllDaySchedules
+        ? allItems
+        : allItems.filter((s) => s.startDate.startsWith(state.selectedScheduleMonth) || (s.endDate && s.endDate.startsWith(state.selectedScheduleMonth)));
+
+      const sorted = [...filtered].sort((a, b) => a.startDate.localeCompare(b.startDate));
+      document.getElementById('day-sched-count-badge').textContent = `${sorted.length}件`;
+
+      const listEl = document.getElementById('day-schedule-list');
+      listEl.innerHTML = '';
+
+      if (sorted.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 text-center space-y-2">
+            <p class="text-sm text-stone-500">表示対象のスケジュールがありません。</p>
+            <p class="text-xs text-stone-400">上のフォームから1日ごとの予定を登録すると、Googleカレンダーへワンタップで反映できます。</p>
+          </div>
+        `;
+        return;
+      }
+
+      const todayStr = getTodayDateString();
+
+      sorted.forEach((sched) => {
+        const catMeta = DAY_SCHED_CATEGORIES[sched.category] || DAY_SCHED_CATEGORIES.other;
+        const isToday = sched.startDate === todayStr || (sched.endDate && todayStr >= sched.startDate && todayStr <= sched.endDate);
+        const dateRangeText = sched.endDate && sched.endDate > sched.startDate
+          ? `${formatJapaneseDateWithDay(sched.startDate)} 〜 ${formatJapaneseDateWithDay(sched.endDate)}`
+          : formatJapaneseDateWithDay(sched.startDate);
+
+        const row = document.createElement('div');
+        row.className = 'py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in';
+
+        row.innerHTML = `
+          <div class="flex items-start gap-3 min-w-0">
+            <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${catMeta.dot}"></span>
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-lg ${isToday ? 'bg-teal-800 text-white' : 'bg-stone-100 text-stone-800'}">
+                  ${dateRangeText}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${catMeta.badgeCls}">
+                  ${catMeta.label}
+                </span>
+                ${sched.syncedGcal ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">✓ カレンダー開済</span>' : ''}
+              </div>
+              <div class="text-sm sm:text-base font-bold text-stone-900">${sched.title}</div>
+              ${(sched.location || sched.memo) ? `
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-stone-500">
+                  ${sched.location ? `<span>📍 ${sched.location}</span>` : ''}
+                  ${sched.memo ? `<span>📝 ${sched.memo}</span>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <button
+              type="button"
+              class="ds-gcal-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition-colors cursor-pointer"
+            >
+              <span>📅 Googleカレンダーに反映 ↗</span>
+            </button>
+            <button
+              type="button"
+              class="ds-del-btn p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+              title="削除"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        `;
+
+        row.querySelector('.ds-gcal-btn').addEventListener('click', () => {
+          const url = buildGoogleCalendarEventUrl(sched);
+          sched.syncedGcal = true;
+          saveState();
+          renderDayScheduleView();
+          window.open(url, '_blank', 'noopener,noreferrer');
+          showToast('Googleカレンダー登録画面を開きました');
+        });
+
+        row.querySelector('.ds-del-btn').addEventListener('click', () => {
+          state.daySchedules = (state.daySchedules || []).filter((x) => x.id !== sched.id);
+          saveState();
+          renderDayScheduleView();
+          showToast(`「${sched.title}」を削除しました`);
+        });
+
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById('day-sched-month-picker').addEventListener('change', (e) => {
+      if (e.target.value) {
+        state.selectedScheduleMonth = e.target.value;
+        showAllDaySchedules = false;
+        saveState();
+        renderDayScheduleView();
+      }
+    });
+
+    document.getElementById('day-sched-show-all-btn').addEventListener('click', () => {
+      showAllDaySchedules = !showAllDaySchedules;
+      renderDayScheduleView();
+    });
+
+    document.getElementById('day-schedule-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const startDate = document.getElementById('ds-start-date').value;
+      const endDate = document.getElementById('ds-end-date').value;
+      const category = document.getElementById('ds-category').value;
+      const title = document.getElementById('ds-title').value.trim();
+      const location = document.getElementById('ds-location').value.trim();
+      const memo = document.getElementById('ds-memo').value.trim();
+      if (!startDate || !title) return;
+
+      state.daySchedules.push({
+        id: `ds_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        startDate,
+        endDate: endDate && endDate >= startDate ? endDate : '',
+        category,
+        title,
+        location,
+        memo,
+        syncedGcal: false
+      });
+
+      state.selectedScheduleMonth = startDate.slice(0, 7);
+      document.getElementById('ds-title').value = '';
+      document.getElementById('ds-end-date').value = '';
+      document.getElementById('ds-location').value = '';
+      document.getElementById('ds-memo').value = '';
+
+      saveState();
+      renderDayScheduleView();
+      showToast(`「${title}」（${startDate}）を登録しました`);
+    });
+
+    document.getElementById('export-gcal-ics-btn').addEventListener('click', () => {
+      const items = state.daySchedules || [];
+      if (items.length === 0) {
+        showToast('書き出すスケジュールがありません');
+        return;
+      }
+
+      const icsLines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//BudgetLifePlanner//JP',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH'
+      ];
+
+      items.forEach((sched) => {
+        const dtStart = sched.startDate.replace(/-/g, '');
+        const inclusiveEnd = sched.endDate && sched.endDate >= sched.startDate ? sched.endDate : sched.startDate;
+        const dtEnd = addOneDayToDateStr(inclusiveEnd).replace(/-/g, '');
+        const catLabel = (DAY_SCHED_CATEGORIES[sched.category] || DAY_SCHED_CATEGORIES.other).label;
+        const desc = [sched.memo, `区分: ${catLabel}`].filter(Boolean).join('\\n');
+
+        icsLines.push('BEGIN:VEVENT');
+        icsLines.push(`UID:${sched.id}@budget-life-planner`);
+        icsLines.push(`DTSTART;VALUE=DATE:${dtStart}`);
+        icsLines.push(`DTEND;VALUE=DATE:${dtEnd}`);
+        icsLines.push(`SUMMARY:${sched.title.replace(/,/g, '\\,')}`);
+        if (sched.location) {
+          icsLines.push(`LOCATION:${sched.location.replace(/,/g, '\\,')}`);
+        }
+        if (desc) {
+          icsLines.push(`DESCRIPTION:${desc.replace(/,/g, '\\,')}`);
+        }
+        icsLines.push('END:VEVENT');
+      });
+
+      icsLines.push('END:VCALENDAR');
+
+      const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `schedule_${state.selectedScheduleMonth}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Googleカレンダー取込用ファイル（.ics・${items.length}件）を出力しました`);
+    });
+
+    // =========================================================================
+    // VIEW 5: 在庫リスト（自宅ストック管理）
+    // =========================================================================
+    let filterLowInventoryOnly = false;
+
+    function renderInventoryView() {
+      const items = state.inventoryItems || [];
+      const lowItems = items.filter((it) => it.qty <= it.minQty);
+
+      document.getElementById('inventory-low-badge').textContent = `要補充：${lowItems.length}件`;
+      document.getElementById('inventory-total-badge').textContent = `${items.length}品目`;
+
+      const filterBtn = document.getElementById('inventory-filter-low-btn');
+      if (filterBtn) {
+        filterBtn.textContent = filterLowInventoryOnly ? 'すべて表示に戻す' : '要補充のみ表示';
+        filterBtn.className = filterLowInventoryOnly
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-700 text-white cursor-pointer'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer';
+      }
+
+      const displayList = filterLowInventoryOnly ? lowItems : items;
+      const listEl = document.getElementById('inventory-list-container');
+      listEl.innerHTML = '';
+
+      if (displayList.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 text-center space-y-2">
+            <p class="text-sm text-stone-500">${filterLowInventoryOnly ? '現在、補充が必要なアイテムはありません！' : '在庫リストがまだ登録されていません。'}</p>
+            <p class="text-xs text-stone-400">上のフォームから日用品・食料品・消耗品のストックを登録できます。</p>
+          </div>
+        `;
+        return;
+      }
+
+      displayList.forEach((item) => {
+        const isLow = item.qty <= item.minQty;
+        const row = document.createElement('div');
+        row.className = `py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in ${isLow ? 'bg-rose-50/40 -mx-2 px-2 rounded-xl' : ''}`;
+
+        row.innerHTML = `
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
+                ${item.category}
+              </span>
+              <span class="text-sm sm:text-base font-bold text-stone-900">${item.name}</span>
+              ${isLow ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300">⚠️ 要補充（基準 ${item.minQty}${item.unit}以下）</span>` : ''}
+            </div>
+            ${item.memo ? `<p class="text-xs text-stone-500">${item.memo}</p>` : ''}
+          </div>
+
+          <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <div class="inline-flex items-center rounded-xl border border-stone-300 bg-white overflow-hidden shadow-2xs">
+              <button
+                type="button"
+                class="inv-dec-btn w-8 h-8 flex items-center justify-center text-sm font-extrabold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                title="1つ減らす"
+              >−</button>
+              <span class="px-3 text-xs sm:text-sm font-extrabold tabular-nums ${isLow ? 'text-rose-700' : 'text-stone-900'}">
+                ${item.qty}${item.unit}
+              </span>
+              <button
+                type="button"
+                class="inv-inc-btn w-8 h-8 flex items-center justify-center text-sm font-extrabold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                title="1つ増やす"
+              >＋</button>
+            </div>
+
+            <button
+              type="button"
+              class="inv-del-btn p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+              title="削除"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        `;
+
+        row.querySelector('.inv-dec-btn').addEventListener('click', () => {
+          item.qty = Math.max(0, item.qty - 1);
+          saveState();
+          renderInventoryView();
+        });
+
+        row.querySelector('.inv-inc-btn').addEventListener('click', () => {
+          item.qty += 1;
+          saveState();
+          renderInventoryView();
+        });
+
+        row.querySelector('.inv-del-btn').addEventListener('click', () => {
+          state.inventoryItems = (state.inventoryItems || []).filter((x) => x.id !== item.id);
+          saveState();
+          renderInventoryView();
+          showToast(`「${item.name}」を削除しました`);
+        });
+
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById('inventory-filter-low-btn').addEventListener('click', () => {
+      filterLowInventoryOnly = !filterLowInventoryOnly;
+      renderInventoryView();
+    });
+
+    document.getElementById('inventory-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const category = document.getElementById('inv-category').value;
+      const name = document.getElementById('inv-name').value.trim();
+      const qty = Math.max(0, Math.round(Number(document.getElementById('inv-qty').value) || 0));
+      const unit = document.getElementById('inv-unit').value.trim() || '個';
+      const minQty = Math.max(0, Math.round(Number(document.getElementById('inv-min-qty').value) ?? 1));
+      const memo = document.getElementById('inv-memo').value.trim();
+      if (!name) return;
+
+      state.inventoryItems.push({
+        id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        category,
+        name,
+        qty,
+        minQty,
+        unit,
+        memo
+      });
+
+      document.getElementById('inv-name').value = '';
+      document.getElementById('inv-qty').value = '1';
+      document.getElementById('inv-memo').value = '';
+      saveState();
+      renderInventoryView();
+      showToast(`「${name}」（在庫 ${qty}${unit}）を登録しました`);
+    });
+
+    document.getElementById('copy-shopping-list-btn').addEventListener('click', async () => {
+      const lowItems = (state.inventoryItems || []).filter((it) => it.qty <= it.minQty);
+      if (lowItems.length === 0) {
+        showToast('現在、要補充のアイテムはありません');
+        return;
+      }
+      const text = `【買い物・要補充リスト】\n` + lowItems.map((it) => `・${it.name}（現在 ${it.qty}${it.unit}）${it.memo ? ` - ${it.memo}` : ''}`).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`要補充リスト（${lowItems.length}品目）をコピーしました`);
+      } catch (e) {
         showToast('コピーに失敗しました');
       }
     });
 
-    document.getElementById('save-gas-url-btn').addEventListener('click', () => {
-      state.gasWebAppUrl = gasUrlInput.value.trim();
-      updateSheetsStatusIndicator();
-      saveState();
-      closeSheetsModal();
-      showToast(state.gasWebAppUrl ? 'スプレッドシート連携URLを保存しました' : '連携URLを解除しました');
-    });
-
+    // =========================================================================
+    // 初期イベントバインド（月収・交通費・家計簿フォーム・各種モーダル）
+    // =========================================================================
     const grossInput = document.getElementById('gross-income-input');
     const grossSlider = document.getElementById('gross-income-slider');
     const commuteInput = document.getElementById('commute-allowance-input');
@@ -6135,7 +6234,7 @@
 
     attachSafeRangeBehavior(grossSlider, (val, isRevert) => {
       state.grossIncome = val;
-      grossInput.value = String(val);
+      grossInput.value = val;
       updatePlannerSummary();
       if (!isRevert) saveState(false);
     });
@@ -6152,15 +6251,15 @@
       }
       const val = Math.max(0, Number(grossInput.value) || 0);
       state.grossIncome = val;
-      if (val > Number(grossSlider.max)) grossSlider.max = String(val);
-      grossSlider.value = String(val);
+      if (val > Number(grossSlider.max)) grossSlider.max = val;
+      grossSlider.value = val;
       updatePlannerSummary();
       saveState(false);
     });
 
     attachSafeRangeBehavior(commuteSlider, (val, isRevert) => {
       state.commuteAllowance = val;
-      commuteInput.value = String(val);
+      commuteInput.value = val;
       updatePlannerSummary();
       if (!isRevert) saveState(false);
     });
@@ -6177,91 +6276,100 @@
       }
       const val = Math.max(0, Number(commuteInput.value) || 0);
       state.commuteAllowance = val;
-      if (val > Number(commuteSlider.max)) commuteSlider.max = String(val);
-      commuteSlider.value = String(val);
+      if (val > Number(commuteSlider.max)) commuteSlider.max = val;
+      commuteSlider.value = val;
       updatePlannerSummary();
       saveState(false);
     });
 
     const monthPicker = document.getElementById('ledger-month-picker');
-    const entryDateInput = document.getElementById('entry-date');
-    const entryTimeInput = document.getElementById('entry-time');
     monthPicker.value = state.selectedMonth;
-    entryTimeInput.value = getCurrentTimeString();
 
     function syncDateInputWithSelectedMonth() {
+      const dateInput = document.getElementById('entry-date');
+      const timeInput = document.getElementById('entry-time');
       const today = getTodayDateString();
       if (today.startsWith(state.selectedMonth)) {
-        entryDateInput.value = today;
+        dateInput.value = today;
       } else {
-        entryDateInput.value = `${state.selectedMonth}-01`;
+        dateInput.value = `${state.selectedMonth}-01`;
+      }
+      if (timeInput && !timeInput.value) {
+        timeInput.value = getCurrentTimeString();
       }
     }
+
     syncDateInputWithSelectedMonth();
 
     monthPicker.addEventListener('change', () => {
-      if (!monthPicker.value) return;
-      state.selectedMonth = monthPicker.value;
-      syncDateInputWithSelectedMonth();
-      saveState();
-      renderLedgerView();
+      if (monthPicker.value) {
+        state.selectedMonth = monthPicker.value;
+        syncDateInputWithSelectedMonth();
+        saveState();
+        renderLedgerView();
+      }
     });
 
     document.getElementById('auto-fill-fixed-btn').addEventListener('click', () => {
-      autoFillFixedAndPayrollToMonth(state.selectedMonth);
+      const added = autoFillRecurringEntries(state.selectedMonth);
+      if (added > 0) {
+        showToast(`${state.selectedMonth} の固定費・給与天引きを ${added}件 自動記入しました`);
+      } else {
+        showToast('今月分の固定費・給与天引きはすでに自動記入済みです');
+      }
     });
 
     document.getElementById('ledger-entry-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const dateVal = entryDateInput.value;
-      const timeVal = entryTimeInput.value || getCurrentTimeString();
-      const catKey = document.getElementById('entry-category').value;
-      const itemNameInput = document.getElementById('entry-item-name');
-      const amountInput = document.getElementById('entry-amount');
-      const memoInput = document.getElementById('entry-memo');
-
-      const itemName = itemNameInput.value.trim();
-      const amount = Number(amountInput.value) || 0;
-      const memo = memoInput.value.trim();
+      const date = document.getElementById('entry-date').value || getTodayDateString();
+      const time = document.getElementById('entry-time').value || getCurrentTimeString();
+      const categoryKey = document.getElementById('entry-category').value;
+      const itemName = document.getElementById('entry-item-name').value.trim();
+      const amount = Number(document.getElementById('entry-amount').value) || 0;
+      const memo = document.getElementById('entry-memo').value.trim();
 
       if (!itemName || amount <= 0) return;
 
       addLedgerEntry({
-        date: dateVal,
-        time: timeVal,
-        categoryKey: catKey,
+        date,
+        time,
+        categoryKey,
         itemName,
         amount,
         memo,
         source: '手入力'
       });
 
-      itemNameInput.value = '';
-      amountInput.value = '';
-      memoInput.value = '';
-      entryTimeInput.value = getCurrentTimeString();
-      showToast(`「${itemName}」${formatYen(amount)}（${timeVal}）を記入しました`);
+      document.getElementById('entry-item-name').value = '';
+      document.getElementById('entry-amount').value = '';
+      document.getElementById('entry-memo').value = '';
+      document.getElementById('entry-time').value = getCurrentTimeString();
+      showToast(`「${itemName}」${formatYen(amount)}（${time}）を記入しました`);
     });
 
     document.getElementById('clear-month-entries-btn').addEventListener('click', () => {
-      const entries = getMonthEntries(state.selectedMonth);
+      const monthKey = state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
       if (entries.length === 0) {
         showToast('削除する明細がありません');
         return;
       }
       openConfirmDialog({
-        title: `${state.selectedMonth} の明細を全削除`,
-        message: `${state.selectedMonth} の家計簿明細（${entries.length}件）をすべて削除しますか？`,
+        title: '今月の明細を全削除',
+        message: `${monthKey} の家計簿明細（${entries.length}件）をすべて削除しますか？`,
         buttons: [
-          { label: 'キャンセル' },
           {
-            label: 'すべて削除',
+            label: 'キャンセル',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer'
+          },
+          {
+            label: '削除する',
             className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
             onClick: () => {
-              state.ledgerByMonth[state.selectedMonth] = [];
+              state.ledgerByMonth[monthKey] = [];
               saveState();
               renderLedgerView();
-              showToast(`${state.selectedMonth} の明細をすべて削除しました`);
+              showToast(`${monthKey} の明細をすべて削除しました`);
             }
           }
         ]
@@ -6275,12 +6383,12 @@
 
     function openAddItemModal(cat) {
       activeModalCategoryKey = cat.key;
-      document.getElementById('modal-title').textContent = `「${cat.label}」に項目を追加`;
+      document.getElementById('modal-title').textContent = `「${cat.number} ${cat.label}」に項目を追加`;
       newItemNameInput.value = '';
       newItemAmountInput.value = '3000';
       addModal.classList.remove('hidden');
       addModal.classList.add('flex');
-      setTimeout(() => newItemNameInput.focus(), 40);
+      setTimeout(() => newItemNameInput.focus(), 50);
     }
 
     function closeAddItemModal() {
@@ -6291,96 +6399,102 @@
 
     document.getElementById('close-modal-btn').addEventListener('click', closeAddItemModal);
     document.getElementById('cancel-modal-btn').addEventListener('click', closeAddItemModal);
+    addModal.addEventListener('click', (e) => {
+      if (e.target === addModal) closeAddItemModal();
+    });
 
     addForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = newItemNameInput.value.trim();
+      if (!activeModalCategoryKey) return;
+      const label = newItemNameInput.value.trim();
       const amount = Math.max(0, Number(newItemAmountInput.value) || 0);
-      if (!name || !activeModalCategoryKey) return;
+      if (!label) return;
 
       const targetCat = state.categories.find((c) => c.key === activeModalCategoryKey);
       if (targetCat) {
-        targetCat.open = true;
         targetCat.fields.push({
-          key: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          label: name,
+          key: `${targetCat.key}_custom_${Date.now()}`,
+          label,
           value: amount,
           min: 0,
           max: Math.max(50000, amount * 2),
           step: 500,
           custom: true
         });
-        renderPlannerCategories();
-        updatePlannerSummary();
-        syncLedgerFormOptions();
-        saveState();
-        showToast(`「${targetCat.label}」に「${name}」を追加しました`);
+        targetCat.open = true;
       }
+
       closeAddItemModal();
+      renderPlannerCategories();
+      updatePlannerSummary();
+      saveState();
+      showToast(`「${label}」を追加しました`);
     });
 
     const ioModal = document.getElementById('io-modal');
     const jsonTextarea = document.getElementById('json-textarea');
 
-    function openIoModal() {
+    document.getElementById('open-io-modal-btn').addEventListener('click', () => {
+      closeHeaderMenu();
       jsonTextarea.value = JSON.stringify(state, null, 2);
       ioModal.classList.remove('hidden');
       ioModal.classList.add('flex');
-    }
+    });
 
     function closeIoModal() {
       ioModal.classList.add('hidden');
       ioModal.classList.remove('flex');
     }
 
-    document.getElementById('open-io-modal-btn').addEventListener('click', () => {
-      closeHeaderMenu();
-      openIoModal();
-    });
     document.getElementById('close-io-modal-btn').addEventListener('click', closeIoModal);
     document.getElementById('cancel-io-modal-btn').addEventListener('click', closeIoModal);
+    ioModal.addEventListener('click', (e) => {
+      if (e.target === ioModal) closeIoModal();
+    });
 
     document.getElementById('download-json-btn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const jsonStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `budget_ledger_${state.selectedMonth}.json`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
-      showToast('JSONファイルをダウンロードしました');
+      showToast('JSONバックアップをダウンロードしました');
     });
 
     document.getElementById('export-csv-btn').addEventListener('click', () => {
       const monthKey = state.selectedMonth;
       const entries = getMonthEntries(monthKey);
       const header = ['対象月', '日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法'];
-      const lines = [header.join(',')];
-
-      entries.forEach((e) => {
+      const rows = entries.map((e) => {
         const cat = getCategoryMeta(e.categoryKey);
-        const row = [
+        return [
           monthKey,
           e.date,
-          e.time || '',
-          cat ? cat.label : e.categoryKey,
+          e.time || '00:00',
+          cat.label,
           e.itemName,
-          Number(e.amount) || 0,
-          e.memo || '',
-          e.source || '手入力'
-        ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
-        lines.push(row.join(','));
+          e.amount,
+          e.memo,
+          e.source
+        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
       });
 
-      const bom = '\uFEFF';
-      const blob = new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `kakeibo_${monthKey}.csv`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
-      showToast(`${monthKey} の家計簿CSVを出力しました`);
+      showToast(`${monthKey} の家計簿をCSV出力しました`);
     });
 
     document.getElementById('upload-json-input').addEventListener('change', (e) => {
@@ -6388,35 +6502,8 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result));
-          state = validateAndNormalizeState(parsed);
-          jsonTextarea.value = JSON.stringify(state, null, 2);
-          grossInput.value = state.grossIncome;
-          grossSlider.max = Math.max(500000, state.grossIncome);
-          grossSlider.value = state.grossIncome;
-          commuteInput.value = state.commuteAllowance;
-          commuteSlider.max = Math.max(50000, state.commuteAllowance);
-          commuteSlider.value = state.commuteAllowance;
-          applyClockColor(state.clockColor);
-          applyAppTheme(state.appTheme);
-          updateBgSlideshow();
-          updateSheetsStatusIndicator();
-          monthPicker.value = state.selectedMonth;
-          syncDateInputWithSelectedMonth();
-          renderQuickPresets();
-          syncLedgerFormOptions();
-          renderPlannerCategories();
-          updatePlannerSummary();
-          renderLedgerView();
-          renderTimelineView();
-          renderDayScheduleView();
-          renderInventoryView();
-          saveState();
-          showToast('JSONデータを読み込みました');
-        } catch (err) {
-          showToast('JSONの形式が正しくありません');
-        }
+        jsonTextarea.value = String(reader.result || '');
+        showToast('ファイルを読み込みました。「JSONの内容を反映」で適用されます');
       };
       reader.readAsText(file);
       e.target.value = '';
@@ -6426,16 +6513,18 @@
       try {
         const parsed = JSON.parse(jsonTextarea.value);
         state = validateAndNormalizeState(parsed);
+
         grossInput.value = state.grossIncome;
         grossSlider.max = Math.max(500000, state.grossIncome);
         grossSlider.value = state.grossIncome;
+
         commuteInput.value = state.commuteAllowance;
         commuteSlider.max = Math.max(50000, state.commuteAllowance);
         commuteSlider.value = state.commuteAllowance;
+
         applyClockColor(state.clockColor);
         applyAppTheme(state.appTheme);
         updateBgSlideshow();
-        updateSheetsStatusIndicator();
         monthPicker.value = state.selectedMonth;
         syncDateInputWithSelectedMonth();
         renderQuickPresets();
@@ -6446,92 +6535,86 @@
         renderTimelineView();
         renderDayScheduleView();
         renderInventoryView();
+        switchTab(state.activeTab);
         saveState();
         closeIoModal();
-        showToast('JSONの内容を反映しました');
+        showToast('JSONデータを反映しました');
       } catch (err) {
-        showToast('JSONの構文エラーを確認してください');
+        showToast('JSONの形式が正しくありません');
       }
     });
 
     document.getElementById('reset-btn').addEventListener('click', () => {
       closeHeaderMenu();
       openConfirmDialog({
-        title: 'リセット方法の選択',
-        message: '「0円・空にリセット」または「初期サンプルに戻す」を選択してください。',
+        title: 'リセット方法を選択',
+        message: 'すべての設定を完全に「0（ゼロ）」にするか、標準の初期サンプル値に戻すかを選択してください。',
         buttons: [
-          { label: 'キャンセル' },
           {
-            label: '0円・空にリセット',
-            className: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
-            onClick: () => {
-              state = getZeroResetState();
-              grossInput.value = 0;
-              grossSlider.max = 500000;
-              grossSlider.value = 0;
-              commuteInput.value = 0;
-              commuteSlider.max = 50000;
-              commuteSlider.value = 0;
-              applyClockColor('black');
-              applyAppTheme('white');
-              updateBgSlideshow();
-              updateSheetsStatusIndicator();
-              monthPicker.value = state.selectedMonth;
-              syncDateInputWithSelectedMonth();
-              renderQuickPresets();
-              syncLedgerFormOptions();
-              renderPlannerCategories();
-              updatePlannerSummary();
-              renderLedgerView();
-              renderTimelineView();
-              renderDayScheduleView();
-              renderInventoryView();
-              saveState();
-              switchTab('planner');
-              showToast('すべて0円・空にリセットしました');
-            }
+            label: 'キャンセル',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer'
           },
           {
             label: '初期サンプルに戻す',
-            className: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-800 bg-stone-200 hover:bg-stone-300 cursor-pointer',
             onClick: () => {
               state = getDefaultState();
-              grossInput.value = state.grossIncome;
-              grossSlider.max = Math.max(500000, state.grossIncome);
-              grossSlider.value = state.grossIncome;
-              commuteInput.value = state.commuteAllowance;
-              commuteSlider.max = Math.max(50000, state.commuteAllowance);
-              commuteSlider.value = state.commuteAllowance;
-              applyClockColor('black');
-              applyAppTheme('white');
-              updateBgSlideshow();
-              updateSheetsStatusIndicator();
-              monthPicker.value = state.selectedMonth;
-              syncDateInputWithSelectedMonth();
-              renderQuickPresets();
-              syncLedgerFormOptions();
-              renderPlannerCategories();
-              updatePlannerSummary();
-              renderLedgerView();
-              renderTimelineView();
-              renderDayScheduleView();
-              renderInventoryView();
-              saveState();
-              switchTab('planner');
-              showToast('初期サンプル状態に戻しました');
+              applyFullStateToUi();
+              showToast('初期サンプル値に戻しました');
+            }
+          },
+          {
+            label: 'すべて 0 にリセット',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
+            onClick: () => {
+              state = getZeroResetState();
+              applyFullStateToUi();
+              showToast('すべての項目を 0 にリセットしました');
             }
           }
         ]
       });
     });
 
+    function applyFullStateToUi() {
+      grossInput.value = state.grossIncome;
+      grossSlider.max = Math.max(500000, state.grossIncome);
+      grossSlider.value = state.grossIncome;
+
+      commuteInput.value = state.commuteAllowance;
+      commuteSlider.max = Math.max(50000, state.commuteAllowance);
+      commuteSlider.value = state.commuteAllowance;
+
+      applyClockColor(state.clockColor);
+      applyAppTheme(state.appTheme);
+      updateBgSlideshow();
+      updateSheetsStatusIndicator();
+      monthPicker.value = state.selectedMonth;
+      syncDateInputWithSelectedMonth();
+      renderQuickPresets();
+      syncLedgerFormOptions();
+      renderPlannerCategories();
+      updatePlannerSummary();
+      renderLedgerView();
+      renderTimelineView();
+      renderDayScheduleView();
+      renderInventoryView();
+      switchTab(state.activeTab);
+      saveState();
+    }
+
+    // =========================================================================
+    // 初期描画とリアルタイム秒数時計の起動
+    // =========================================================================
     document.getElementById('ds-start-date').value = getTodayDateString();
+    document.getElementById('tl-start-time').value = getCurrentTimeString();
     applyClockColor(state.clockColor);
     applyAppTheme(state.appTheme);
     updateBgSlideshow();
+    updateLiveClock();
+    setInterval(updateLiveClock, 1000);
+
     updateSheetsStatusIndicator();
-    updateStreakAndFunUi();
-    updateUndoButtonUi();
     renderQuickPresets();
     syncLedgerFormOptions();
     renderPlannerCategories();
@@ -6541,8 +6624,7 @@
     renderDayScheduleView();
     renderInventoryView();
     switchTab(state.activeTab);
-    updateLiveClock();
-    setInterval(updateLiveClock, 1000);
+    updateUndoButtonUi();
   </script>
 </body>
 </html>
