@@ -1,0 +1,3331 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>予算連動型・自動記入家計簿</title>
+  <!-- Google Fonts: しっぽり明朝 (Shippori Mincho) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      font-family: 'Shippori Mincho', "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif !important;
+    }
+    body {
+      background-color: #faf8f5;
+      color: #1c1917;
+      font-feature-settings: "palt";
+      -webkit-font-smoothing: antialiased;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #e7e5e4;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #292524;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #292524;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-in {
+      animation: fadeSlideIn 0.2s ease-out forwards;
+    }
+    /* 時計の発光（対象色グロー）スタイル */
+    .clock-glow-black {
+      color: #1c1917;
+      text-shadow: 0 0 8px rgba(28, 25, 23, 0.35), 0 0 18px rgba(120, 113, 108, 0.28);
+    }
+    .clock-glow-blue {
+      color: #2563eb;
+      text-shadow: 0 0 8px rgba(37, 99, 235, 0.55), 0 0 20px rgba(59, 130, 246, 0.45);
+    }
+    .clock-glow-red {
+      color: #dc2626;
+      text-shadow: 0 0 8px rgba(220, 38, 38, 0.55), 0 0 20px rgba(248, 113, 113, 0.45);
+    }
+    .clock-glow-green {
+      color: #059669;
+      text-shadow: 0 0 8px rgba(5, 150, 105, 0.55), 0 0 20px rgba(52, 211, 153, 0.45);
+    }
+    .clock-glow-yellow {
+      color: #d97706;
+      text-shadow: 0 0 8px rgba(245, 158, 11, 0.65), 0 0 20px rgba(251, 191, 36, 0.55);
+    }
+    .clock-box-black {
+      box-shadow: 0 0 12px rgba(28, 25, 23, 0.14);
+    }
+    .clock-box-blue {
+      box-shadow: 0 0 14px rgba(37, 99, 235, 0.28);
+      border-color: rgba(147, 197, 253, 0.9);
+    }
+    .clock-box-red {
+      box-shadow: 0 0 14px rgba(220, 38, 38, 0.28);
+      border-color: rgba(252, 165, 165, 0.9);
+    }
+    .clock-box-green {
+      box-shadow: 0 0 14px rgba(5, 150, 105, 0.28);
+      border-color: rgba(110, 231, 183, 0.9);
+    }
+    .clock-box-yellow {
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
+      border-color: rgba(253, 224, 71, 0.95);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 selection:bg-amber-100 relative">
+
+  <!-- 背景スライドショーレイヤー（0枚のときは非表示＝ノーマル背景） -->
+  <div id="bg-slideshow-container" class="fixed inset-0 z-0 pointer-events-none hidden overflow-hidden">
+    <div id="bg-slide-layer-a" class="absolute inset-0 bg-cover bg-center transition-opacity duration-1000 opacity-100"></div>
+    <div id="bg-slide-layer-b" class="absolute inset-0 bg-cover bg-center transition-opacity duration-1000 opacity-0"></div>
+    <div class="absolute inset-0 bg-[#faf8f5]/72 backdrop-blur-[2px]"></div>
+  </div>
+
+  <!-- トップヘッダー＆タブ切り替え -->
+  <header class="sticky top-0 z-30 bg-[#faf8f5]/90 backdrop-blur-md border-b border-stone-200/80 relative">
+    <div class="max-w-4xl mx-auto px-4 py-3 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <!-- 手帳アイコン -->
+          <span class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-stone-900 text-amber-50 shadow-xs shrink-0" title="収支・家計簿手帳">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H6a1 1 0 01-1-1V5a1 1 0 011-1z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v16M13 8h3M13 12h3M4 8h2M4 12h2M4 16h2" />
+            </svg>
+          </span>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-xl font-bold tracking-tight text-stone-900 truncate">
+              予算連動型・自動記入家計簿
+            </h1>
+            <p class="text-[10px] sm:text-[11px] text-stone-500 truncate">
+              書体：しっぽり明朝 ／ 予算設計と日々の自動記入を一元管理
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 ml-auto shrink-0">
+          <!-- 右上リアルタイム秒数時計（大きめ表示＆対象色発光）＆三点リーダーメニュー -->
+          <div class="relative flex items-center gap-1.5 sm:gap-2">
+            <div id="live-clock-box" class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl bg-white border border-stone-200/90 transition-all duration-300 clock-box-black">
+              <span id="live-clock-display" class="text-base sm:text-2xl font-extrabold tabular-nums tracking-wider transition-all duration-300 clock-glow-black">
+                00:00:00
+              </span>
+            </div>
+
+            <!-- 三点リーダーメニューボタン（︙） -->
+            <button
+              id="header-menu-btn"
+              type="button"
+              aria-label="メニューを開く"
+              title="時計の色・背景・保存・リセット"
+              class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white border border-stone-200/90 text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer shadow-2xs"
+            >
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="5" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="12" cy="19" r="2" />
+              </svg>
+            </button>
+
+            <!-- 三点リーダードロップダウンメニュー -->
+            <div
+              id="header-dropdown-menu"
+              class="hidden absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white border border-stone-200 shadow-xl py-2.5 z-50 animate-fade-in"
+            >
+              <!-- 時計の色選択 -->
+              <div class="px-3.5 py-2 border-b border-stone-100">
+                <p class="text-[11px] font-bold text-stone-500 mb-2">時計の文字色・発光色</p>
+                <div class="flex items-center justify-between gap-1.5" role="group" aria-label="時計の文字色を選択">
+                  <button
+                    type="button"
+                    data-clock-color="black"
+                    title="黒"
+                    class="clock-color-btn flex-1 h-7 rounded-lg bg-stone-900 border border-stone-300 transition-transform hover:scale-105 cursor-pointer flex items-center justify-center text-[10px] font-bold text-white"
+                  >黒</button>
+                  <button
+                    type="button"
+                    data-clock-color="blue"
+                    title="青"
+                    class="clock-color-btn flex-1 h-7 rounded-lg bg-blue-600 border border-blue-200 transition-transform hover:scale-105 cursor-pointer flex items-center justify-center text-[10px] font-bold text-white"
+                  >青</button>
+                  <button
+                    type="button"
+                    data-clock-color="red"
+                    title="赤"
+                    class="clock-color-btn flex-1 h-7 rounded-lg bg-red-600 border border-red-200 transition-transform hover:scale-105 cursor-pointer flex items-center justify-center text-[10px] font-bold text-white"
+                  >赤</button>
+                  <button
+                    type="button"
+                    data-clock-color="green"
+                    title="緑"
+                    class="clock-color-btn flex-1 h-7 rounded-lg bg-emerald-600 border border-emerald-200 transition-transform hover:scale-105 cursor-pointer flex items-center justify-center text-[10px] font-bold text-white"
+                  >緑</button>
+                  <button
+                    type="button"
+                    data-clock-color="yellow"
+                    title="黄色"
+                    class="clock-color-btn flex-1 h-7 rounded-lg bg-amber-400 border border-amber-300 transition-transform hover:scale-105 cursor-pointer flex items-center justify-center text-[10px] font-bold text-stone-900"
+                  >黄</button>
+                </div>
+              </div>
+
+              <!-- 背景スライドショー・保存・読込・リセット -->
+              <div class="px-2 pt-2 space-y-1">
+                <button
+                  id="open-bg-modal-btn"
+                  type="button"
+                  class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer text-left"
+                >
+                  <span class="flex items-center gap-2.5">
+                    <svg class="w-4 h-4 text-stone-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>背景スライドショー</span>
+                  </span>
+                  <span id="menu-bg-count-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 tabular-nums">
+                    ノーマル
+                  </span>
+                </button>
+
+                <button
+                  id="open-io-modal-btn"
+                  type="button"
+                  class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer text-left"
+                >
+                  <svg class="w-4 h-4 text-stone-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                  </svg>
+                  <span>保存・読込・CSV出力</span>
+                </button>
+
+                <button
+                  id="reset-btn"
+                  type="button"
+                  class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                >
+                  <svg class="w-4 h-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  <span>リセット</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- メイン切り替えタブ（左：予算 ／ 右：家計簿） -->
+      <nav class="grid grid-cols-2 gap-2 bg-stone-200/70 p-1 rounded-xl" aria-label="画面切り替え">
+        <button
+          id="tab-btn-planner"
+          type="button"
+          class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white text-stone-900 shadow-xs"
+        >
+          予算
+        </button>
+        <button
+          id="tab-btn-ledger"
+          type="button"
+          class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer text-stone-600 hover:text-stone-900"
+        >
+          家計簿
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: 予算（毎月の収支・最終貯蓄プランナー）ビュー                  -->
+  <!-- ===================================================================== -->
+  <main id="view-planner" class="relative z-10 max-w-4xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- 最終貯蓄額サマリーカード -->
+    <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-5 sm:p-6 shadow-xs">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-stone-100">
+        <div>
+          <span class="text-xs font-semibold tracking-wider text-stone-500">
+            予算上の最終貯蓄額（手取り収入 − 支出合計）
+          </span>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="final-savings-display" class="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-stone-900">
+              ¥47,500
+            </span>
+            <span id="savings-rate-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums">
+              手取り貯蓄率 33.8%
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 sm:gap-5 text-left sm:text-right bg-stone-50/90 px-3.5 py-2.5 rounded-xl border border-stone-200/60">
+          <div>
+            <div class="text-[11px] text-stone-500">月収（総支給）</div>
+            <div id="summary-gross" class="text-sm sm:text-base font-bold tabular-nums text-stone-800">¥185,000</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-stone-500">手取り収入</div>
+            <div id="summary-net" class="text-sm sm:text-base font-bold tabular-nums text-teal-800">¥140,500</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-stone-500">予算支出合計</div>
+            <div id="summary-expense" class="text-sm sm:text-base font-bold tabular-nums text-stone-800">¥93,000</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 構成比プログレスバー -->
+      <div class="mt-4 space-y-2">
+        <div class="flex items-center justify-between text-xs text-stone-500">
+          <span>月収（基本給＋交通費）に対する配分バランス</span>
+          <span id="balance-status-text" class="font-medium text-stone-600">黒字予算</span>
+        </div>
+        <div id="stacked-bar" class="w-full h-3 rounded-full bg-stone-100 overflow-hidden flex gap-0.5"></div>
+        <div id="bar-legend" class="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] text-stone-600"></div>
+      </div>
+    </section>
+
+    <!-- 月収（基本給＋交通費）入力カード -->
+    <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-5 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-stone-100">
+        <div>
+          <h2 class="text-base font-bold text-stone-900">月収（総支給額）</h2>
+          <p class="text-xs text-stone-500">基本給と交通費（通勤手当）を合算した額面収入を設定します</p>
+        </div>
+        <div class="text-right">
+          <span class="text-[11px] text-stone-500 block">総支給額合計</span>
+          <span id="gross-total-display" class="text-lg font-extrabold tabular-nums text-stone-900">¥185,000</span>
+        </div>
+      </div>
+
+      <!-- 基本給 -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <label for="gross-income-input" class="text-sm font-bold text-stone-800">基本給</label>
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm font-semibold text-stone-500">¥</span>
+            <input
+              id="gross-income-input"
+              type="number"
+              min="0"
+              max="2000000"
+              step="1000"
+              value="180000"
+              class="w-32 sm:w-36 text-right text-base sm:text-lg font-bold tabular-nums px-3 py-1 rounded-xl border border-stone-300 bg-stone-50 focus:bg-white focus:border-stone-800 focus:outline-none transition-colors"
+            />
+          </div>
+        </div>
+        <input
+          id="gross-income-slider"
+          type="range"
+          min="0"
+          max="500000"
+          step="1000"
+          value="180000"
+          class="w-full"
+        />
+      </div>
+
+      <!-- 交通費（支給手当） -->
+      <div class="space-y-1.5 pt-2 border-t border-stone-100">
+        <div class="flex items-center justify-between gap-2">
+          <label for="commute-allowance-input" class="text-sm font-bold text-stone-800">交通費（支給手当）</label>
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm font-semibold text-stone-500">¥</span>
+            <input
+              id="commute-allowance-input"
+              type="number"
+              min="0"
+              max="200000"
+              step="500"
+              value="5000"
+              class="w-32 sm:w-36 text-right text-base sm:text-lg font-bold tabular-nums px-3 py-1 rounded-xl border border-stone-300 bg-stone-50 focus:bg-white focus:border-stone-800 focus:outline-none transition-colors"
+            />
+          </div>
+        </div>
+        <input
+          id="commute-allowance-slider"
+          type="range"
+          min="0"
+          max="50000"
+          step="500"
+          value="5000"
+          class="w-full"
+        />
+      </div>
+    </section>
+
+    <!-- ① 給与天引きセクション -->
+    <div id="payroll-section-container"></div>
+
+    <!-- ▶ 手取り収入（月収 − 給与天引き）表示カード（つまみなし・自動計算） -->
+    <section class="relative rounded-2xl border-2 border-teal-700/25 bg-gradient-to-r from-teal-50/90 via-emerald-50/60 to-stone-50/95 p-4 sm:p-5 shadow-xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-teal-800 text-white text-sm font-bold shadow-2xs shrink-0">
+            手取
+          </span>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base sm:text-lg font-bold text-teal-950">手取り収入</h3>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/80 text-teal-800 border border-teal-200/80">
+                自動計算
+              </span>
+            </div>
+            <p id="net-formula-caption" class="text-xs text-teal-800/80 mt-0.5 tabular-nums">
+              月収 ¥185,000 − 給与天引き ¥44,500
+            </p>
+          </div>
+        </div>
+
+        <div class="sm:text-right pl-12 sm:pl-0">
+          <div id="net-income-card-value" class="text-2xl sm:text-3xl font-extrabold tabular-nums text-teal-900 tracking-tight">
+            ¥140,500
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 固定費 〜 ⑤ 自由費 セクション群 -->
+    <div id="expense-sections-container" class="space-y-4"></div>
+
+    <!-- 家計簿画面へ進むガイドボタン -->
+    <div class="pt-2 flex justify-center">
+      <button
+        id="goto-ledger-cta"
+        type="button"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer shadow-xs"
+      >
+        <span>この予算をもとに「家計簿」で実績を記入する →</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: 家計簿・自動記入（実績管理）ビュー                             -->
+  <!-- ===================================================================== -->
+  <main id="view-ledger" class="relative z-10 max-w-4xl mx-auto px-4 pt-5 space-y-5 hidden">
+
+    <!-- 対象月セレクター＆固定費一括自動記入バー（一番上に配置） -->
+    <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <label for="ledger-month-picker" class="text-xs font-bold text-stone-600">対象月：</label>
+        <input
+          id="ledger-month-picker"
+          type="month"
+          class="px-3 py-1.5 rounded-xl border border-stone-300 bg-stone-50 text-sm font-bold text-stone-900 tabular-nums focus:bg-white focus:border-stone-800 focus:outline-none"
+        />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="auto-fill-fixed-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer shadow-2xs"
+        >
+          <span>⚡ 固定費・給与天引きを今月に自動記入</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 統合カード：ワンタップ記入（変更・追加・削除可）＋ 明細の手入力（時刻付き）＋ レシート画像挿入 -->
+    <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs space-y-5">
+      <!-- ① ワンタップ変動費クイック記入エリア -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-stone-900">ワンタップ変動費クイック記入</h2>
+            <p class="text-[11px] text-stone-500">ボタンを押すだけで本日・現在時刻の明細として即座に記録されます</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="open-add-preset-btn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer"
+            >
+              <span>＋ 追加</span>
+            </button>
+            <button
+              id="toggle-edit-presets-btn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-stone-300 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
+            >
+              <span>変更・削除</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="quick-expense-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- ② 明細を記入する（日付・時刻付き）＆ レシート撮影・画像挿入 -->
+      <div class="pt-4 border-t border-stone-200/80 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-stone-900">明細を記入する・レシート画像挿入</h3>
+            <p class="text-[11px] text-stone-500">手入力（日付・時刻指定）またはレシート写真から自動解析して記入します</p>
+          </div>
+
+          <!-- レシート撮影 / 画像選択ボタン -->
+          <div class="flex flex-wrap items-center gap-2">
+            <label
+              for="receipt-camera-input"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-950 border border-amber-300 hover:bg-amber-100 transition-colors cursor-pointer shadow-2xs"
+            >
+              <svg class="w-4 h-4 text-amber-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>レシート撮影</span>
+            </label>
+            <input
+              id="receipt-camera-input"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              class="hidden"
+            />
+
+            <label
+              for="receipt-file-input"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-50 text-stone-800 border border-stone-300 hover:bg-stone-100 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4 text-stone-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>画像選択</span>
+            </label>
+            <input
+              id="receipt-file-input"
+              type="file"
+              accept="image/*"
+              class="hidden"
+            />
+          </div>
+        </div>
+
+        <!-- レシートAI解析プレビュー・確認エリア（画像選択時のみ表示） -->
+        <div id="receipt-ai-panel" class="hidden rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-3 animate-fade-in">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img
+                id="receipt-preview-img"
+                src=""
+                alt="レシートプレビュー"
+                class="w-16 h-20 object-cover rounded-lg border border-amber-200 bg-white shrink-0"
+              />
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span id="receipt-status-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-950">
+                    解析中...
+                  </span>
+                  <span id="receipt-store-label" class="text-xs font-bold text-stone-800"></span>
+                </div>
+                <p id="receipt-ai-summary" class="text-xs text-stone-700 leading-relaxed">
+                  レシートの金額・日付・店舗名をAIで読み取っています...
+                </p>
+              </div>
+            </div>
+            <button
+              id="close-receipt-panel-btn"
+              type="button"
+              class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer text-xs"
+              title="閉じる"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div id="receipt-ai-actions" class="hidden flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-amber-200/70">
+            <button
+              id="apply-receipt-to-form-btn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 cursor-pointer"
+            >
+              フォームに反映して微調整
+            </button>
+            <button
+              id="direct-add-receipt-btn"
+              type="button"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-900 text-white hover:bg-stone-800 cursor-pointer"
+            >
+              ✓ この内容でそのまま家計簿に記入
+            </button>
+          </div>
+        </div>
+
+        <!-- 手入力フォーム（日付・時刻・カテゴリ・項目名・金額・メモ） -->
+        <form id="ledger-entry-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div class="sm:col-span-3">
+            <label for="entry-date" class="block text-[11px] font-semibold text-stone-600 mb-1">日付</label>
+            <input
+              id="entry-date"
+              type="date"
+              required
+              class="w-full px-2.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs sm:text-sm font-semibold tabular-nums focus:bg-white focus:border-stone-800 focus:outline-none"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="entry-time" class="block text-[11px] font-semibold text-stone-600 mb-1">時刻</label>
+            <input
+              id="entry-time"
+              type="time"
+              required
+              class="w-full px-2.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs sm:text-sm font-semibold tabular-nums focus:bg-white focus:border-stone-800 focus:outline-none"
+            />
+          </div>
+
+          <div class="sm:col-span-3">
+            <label for="entry-category" class="block text-[11px] font-semibold text-stone-600 mb-1">カテゴリ</label>
+            <select
+              id="entry-category"
+              class="w-full px-2.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs sm:text-sm font-semibold focus:bg-white focus:border-stone-800 focus:outline-none"
+            ></select>
+          </div>
+
+          <div class="sm:col-span-4">
+            <label for="entry-item-name" class="block text-[11px] font-semibold text-stone-600 mb-1">項目名</label>
+            <input
+              id="entry-item-name"
+              type="text"
+              list="entry-item-suggestions"
+              required
+              placeholder="例：自由費、交通費、課金..."
+              class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs sm:text-sm font-semibold focus:bg-white focus:border-stone-800 focus:outline-none"
+            />
+            <datalist id="entry-item-suggestions"></datalist>
+          </div>
+
+          <div class="sm:col-span-4">
+            <label for="entry-amount" class="block text-[11px] font-semibold text-stone-600 mb-1">金額（円）</label>
+            <input
+              id="entry-amount"
+              type="number"
+              min="1"
+              max="10000000"
+              step="1"
+              required
+              placeholder="1000"
+              class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-right text-xs sm:text-sm font-bold tabular-nums focus:bg-white focus:border-stone-800 focus:outline-none"
+            />
+          </div>
+
+          <div class="sm:col-span-6">
+            <label for="entry-memo" class="block text-[11px] font-semibold text-stone-600 mb-1">メモ（任意）</label>
+            <input
+              id="entry-memo"
+              type="text"
+              placeholder="例：コンビニ、Suicaチャージ、通話お出かけ..."
+              class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs sm:text-sm focus:bg-white focus:border-stone-800 focus:outline-none"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <button
+              type="submit"
+              class="w-full py-2 px-3 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer"
+            >
+              ＋ 記入する
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 今月のリアル実績サマリーカード（統合カードの下に配置） -->
+    <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-5 sm:p-6 shadow-xs">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-stone-100">
+        <div>
+          <span class="text-xs font-semibold tracking-wider text-stone-500">
+            今月のリアル最終貯蓄額（手取り収入 − 実績支出合計）
+          </span>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="ledger-real-savings" class="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-stone-900">
+              ¥140,500
+            </span>
+            <span id="ledger-diff-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums">
+              予算比 +¥93,000
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 sm:gap-5 text-left sm:text-right bg-stone-50/90 px-3.5 py-2.5 rounded-xl border border-stone-200/60">
+          <div>
+            <div class="text-[11px] text-stone-500">実質手取り</div>
+            <div id="ledger-actual-net" class="text-sm sm:text-base font-bold tabular-nums text-teal-800">¥140,500</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-stone-500">実績支出合計</div>
+            <div id="ledger-actual-expense" class="text-sm sm:text-base font-bold tabular-nums text-stone-800">¥0</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-stone-500">予算残り枠</div>
+            <div id="ledger-budget-remaining" class="text-sm sm:text-base font-bold tabular-nums text-emerald-700">¥93,000</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 予算 vs 実績 進捗ゲージ -->
+      <div class="mt-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-stone-500">
+          <span>支出予算の消化率</span>
+          <span id="ledger-burn-rate-text" class="font-bold tabular-nums text-stone-700">0%（¥0 / ¥93,000）</span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-stone-100 overflow-hidden">
+          <div id="ledger-burn-bar" class="h-full bg-teal-700 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- カテゴリ・項目別の「予算 vs 実績」連動比較テーブル -->
+    <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-5 shadow-xs space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">カテゴリ・項目別 予算 vs 実績</h3>
+          <p class="text-xs text-stone-500">記入された明細が自動で各予算枠に集計・反映されます</p>
+        </div>
+      </div>
+      <div id="budget-vs-actual-container" class="space-y-3"></div>
+    </section>
+
+    <!-- 今月の家計簿明細一覧＆スプレッドシート記入ボタン -->
+    <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-5 shadow-xs space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-100">
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-bold text-stone-900">今月の記入済み明細</h3>
+          <span id="ledger-entry-count" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 tabular-nums">
+            0件
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            id="sync-sheets-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-800 text-white hover:bg-emerald-700 transition-colors cursor-pointer shadow-2xs"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>スプレッドシートに記入</span>
+          </button>
+
+          <button
+            id="open-sheets-config-btn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-stone-300 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
+            title="Googleスプレッドシート自動連携URLの設定"
+          >
+            <span id="sheets-status-dot" class="w-2 h-2 rounded-full bg-stone-400"></span>
+            <span>連携設定</span>
+          </button>
+
+          <button
+            id="clear-month-entries-btn"
+            type="button"
+            class="text-xs font-semibold text-rose-700 hover:text-rose-900 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+          >
+            今月の明細を全削除
+          </button>
+        </div>
+      </div>
+
+      <div id="ledger-entries-list" class="divide-y divide-stone-100"></div>
+    </section>
+  </main>
+
+  <!-- モーダル1: 予算プランナー項目追加 -->
+  <div id="add-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 id="modal-title" class="text-base font-bold text-stone-900">予算に新しい項目を追加</h3>
+        <button id="close-modal-btn" type="button" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <form id="add-item-form" class="space-y-3.5">
+        <div>
+          <label for="new-item-name" class="block text-xs font-semibold text-stone-700 mb-1">項目名</label>
+          <input
+            id="new-item-name"
+            type="text"
+            required
+            placeholder="例：美容費、医療費、貯蓄積立..."
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm focus:border-stone-800 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="new-item-amount" class="block text-xs font-semibold text-stone-700 mb-1">初期予算額（円）</label>
+          <input
+            id="new-item-amount"
+            type="number"
+            min="0"
+            max="1000000"
+            step="500"
+            value="3000"
+            required
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm tabular-nums focus:border-stone-800 focus:outline-none"
+          />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            id="cancel-modal-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer"
+          >
+            キャンセル
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-stone-900 hover:bg-stone-800 transition-colors cursor-pointer"
+          >
+            追加する
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル2: 保存・読込・CSV書き出し -->
+  <div id="io-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-stone-200 max-w-lg w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 class="text-base font-bold text-stone-900">データの保存・読込・CSV出力</h3>
+        <button id="close-io-modal-btn" type="button" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-stone-600">
+        <p class="leading-relaxed">
+          予算設定・家計簿の明細は自動保存されます。バックアップやExcel・スプレッドシート用のCSV出力も行えます。
+        </p>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            id="download-json-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer"
+          >
+            <span>JSONバックアップ保存</span>
+          </button>
+          <button
+            id="export-csv-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-emerald-700 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 transition-colors cursor-pointer"
+          >
+            <span>今月の家計簿をCSV出力</span>
+          </button>
+          <label
+            for="upload-json-input"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 transition-colors cursor-pointer"
+          >
+            <span>JSONファイル読込</span>
+          </label>
+          <input id="upload-json-input" type="file" accept="application/json,.json" class="hidden" />
+        </div>
+
+        <div class="pt-1">
+          <label for="json-textarea" class="block text-xs font-bold text-stone-700 mb-1">
+            設定データ（JSON）の確認・貼り付け反映
+          </label>
+          <textarea
+            id="json-textarea"
+            rows="5"
+            class="w-full p-2.5 rounded-xl border border-stone-300 bg-stone-50 text-[11px] leading-relaxed focus:bg-white focus:border-stone-800 focus:outline-none"
+            placeholder="ここにJSONデータを貼り付けて「この内容を反映する」を押すと復元できます"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-stone-100">
+        <button
+          id="cancel-io-modal-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer"
+        >
+          閉じる
+        </button>
+        <button
+          id="apply-json-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-teal-800 hover:bg-teal-700 transition-colors cursor-pointer"
+        >
+          この内容を反映する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル3: Googleスプレッドシート連携設定＆GASコード案内 -->
+  <div id="sheets-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-stone-200 max-w-xl w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 class="text-base font-bold text-stone-900">Googleスプレッドシート自動記入の連携設定</h3>
+        <button id="close-sheets-modal-btn" type="button" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-stone-700 leading-relaxed">
+        <p>
+          Googleスプレッドシートの「拡張機能 ＞ Apps Script」に下のコードを貼り付けてWebアプリとしてデプロイし、発行されたURLを登録すると、<strong>「スプレッドシートに記入」ボタン1回で自動追記</strong>されるようになります。
+        </p>
+
+        <div>
+          <label for="gas-url-input" class="block text-xs font-bold text-stone-800 mb-1">
+            Apps Script ウェブアプリURL（https://script.google.com/macros/s/.../exec）
+          </label>
+          <input
+            id="gas-url-input"
+            type="url"
+            placeholder="https://script.google.com/macros/s/xxxxxx/exec"
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs focus:bg-white focus:border-stone-800 focus:outline-none"
+          />
+        </div>
+
+        <div class="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-stone-800">スプレッドシート側 Apps Script（コピペ用）</span>
+            <button
+              id="copy-gas-code-btn"
+              type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-800 text-white hover:bg-stone-700 cursor-pointer"
+            >
+              コードをコピー
+            </button>
+          </div>
+          <pre id="gas-sample-code" class="text-[11px] bg-white p-2.5 rounded-lg border border-stone-200 overflow-x-auto leading-normal select-all">function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('家計簿明細') || ss.insertSheet('家計簿明細');
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['対象月', '日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法']);
+  }
+  (data.entries || []).forEach(function(row) {
+    sheet.appendRow([data.month, row.date, row.time || '', row.category, row.itemName, row.amount, row.memo, row.source]);
+  });
+  var sumSheet = ss.getSheetByName('月次サマリー') || ss.insertSheet('月次サマリー');
+  if (sumSheet.getLastRow() === 0) {
+    sumSheet.appendRow(['更新日時', '対象月', '基本給', '交通費支給', '月収総支給', '天引き実績', '実質手取り', '実績支出合計', 'リアル最終貯蓄額']);
+  }
+  var s = data.summary;
+  sumSheet.appendRow([new Date(), data.month, s.baseSalary, s.commuteAllowance, s.grossIncome, s.actualPayroll, s.actualNet, s.actualExpense, s.realSavings]);
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+          <p class="text-[11px] text-stone-500">
+            ※デプロイ時は「アクセスできるユーザー：全員」に設定してください。URL未設定のまま「スプレッドシートに記入」を押した場合は、そのまま貼り付けできる表データ（TSV）がクリップボードにコピーされます。
+          </p>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-stone-100">
+        <button
+          id="cancel-sheets-modal-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer"
+        >
+          閉じる
+        </button>
+        <button
+          id="save-gas-url-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 cursor-pointer"
+        >
+          連携URLを保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル4: 汎用確認ダイアログ -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 id="confirm-modal-title" class="text-base font-bold text-stone-900">確認</h3>
+        <button id="close-confirm-btn" type="button" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">
+          ✕
+        </button>
+      </div>
+      <p id="confirm-modal-message" class="text-sm text-stone-700 leading-relaxed whitespace-pre-line"></p>
+      <div id="confirm-modal-actions" class="flex flex-col sm:flex-row sm:flex-wrap justify-end gap-2 pt-2"></div>
+    </div>
+  </div>
+
+  <!-- モーダル5: ワンタップボタンの追加・編集 -->
+  <div id="preset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 id="preset-modal-title" class="text-base font-bold text-stone-900">ワンタップボタンを追加</h3>
+        <button id="close-preset-modal-btn" type="button" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <form id="preset-form" class="space-y-3">
+        <div>
+          <label for="preset-category-select" class="block text-xs font-semibold text-stone-700 mb-1">カテゴリ</label>
+          <select
+            id="preset-category-select"
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-sm font-semibold focus:bg-white focus:border-stone-800 focus:outline-none"
+          ></select>
+        </div>
+
+        <div>
+          <label for="preset-item-name" class="block text-xs font-semibold text-stone-700 mb-1">ボタン表示名（項目名）</label>
+          <input
+            id="preset-item-name"
+            type="text"
+            required
+            placeholder="例：自由費、交通費、カフェ代..."
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm font-semibold focus:border-stone-800 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="preset-amount" class="block text-xs font-semibold text-stone-700 mb-1">金額（円）</label>
+          <input
+            id="preset-amount"
+            type="number"
+            min="1"
+            max="1000000"
+            step="1"
+            required
+            placeholder="500"
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm font-bold tabular-nums focus:border-stone-800 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="preset-memo" class="block text-xs font-semibold text-stone-700 mb-1">記入時メモ（任意）</label>
+          <input
+            id="preset-memo"
+            type="text"
+            placeholder="例：ワンタップ記入、Suicaチャージ..."
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm focus:border-stone-800 focus:outline-none"
+          />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-stone-100">
+          <button
+            id="cancel-preset-modal-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer"
+          >
+            キャンセル
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer"
+          >
+            保存する
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル6: 背景スライドショー設定（最大3枚） -->
+  <div id="bg-slideshow-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-stone-200 max-w-lg w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">背景スライドショー設定（最大3枚）</h3>
+          <p class="text-[11px] text-stone-500">0枚のときはノーマル背景、1〜3枚登録すると自動で切り替わります</p>
+        </div>
+        <button id="close-bg-modal-btn" type="button" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div id="bg-slots-grid" class="grid grid-cols-3 gap-2.5"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
+        <label
+          id="add-bg-image-label"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 transition-colors cursor-pointer"
+        >
+          <span>＋ 画像を追加（最大3枚）</span>
+          <input id="bg-image-file-input" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="clear-all-bg-btn"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+          >
+            すべて解除（ノーマル）
+          </button>
+          <button
+            id="done-bg-modal-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-stone-800 bg-stone-100 hover:bg-stone-200 transition-colors cursor-pointer"
+          >
+            閉じる
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知トースト -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-message" class="px-4 py-2.5 rounded-full bg-stone-900 text-amber-50 text-xs sm:text-sm font-medium shadow-lg whitespace-nowrap">
+      保存しました
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'budget_ledger_sync_app_v1';
+    const LEGACY_STORAGE_KEYS = ['monthly_budget_planner_shippori_v2', 'monthly_budget_planner_shippori_v1'];
+
+    const CLOCK_GLOW_STYLES = {
+      black: { text: 'clock-glow-black', box: 'clock-box-black' },
+      blue: { text: 'clock-glow-blue', box: 'clock-box-blue' },
+      red: { text: 'clock-glow-red', box: 'clock-box-red' },
+      green: { text: 'clock-glow-green', box: 'clock-box-green' },
+      yellow: { text: 'clock-glow-yellow', box: 'clock-box-yellow' }
+    };
+
+    function getCurrentYearMonth() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+
+    function getTodayDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCurrentTimeString() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function getDefaultPlannerState() {
+      return {
+        grossIncome: 180000,
+        commuteAllowance: 5000,
+        categories: [
+          {
+            key: 'payroll_deductions',
+            number: '①',
+            label: '給与天引き',
+            color: '#b91c1c',
+            open: true,
+            isDeduction: true,
+            autoFillDefault: true,
+            fields: [
+              { key: 'taxes_insurance', label: '税金・社会保険', value: 32000, min: 0, max: 80000, step: 1000, custom: false },
+              { key: 'company_expenses', label: '会社の出費（積立・会費）', value: 4500, min: 0, max: 20000, step: 500, custom: false },
+              { key: 'bento_fee', label: '弁当費', value: 8000, min: 0, max: 20000, step: 500, custom: false }
+            ]
+          },
+          {
+            key: 'fixed_housing_comms',
+            number: '②',
+            label: '固定費',
+            color: '#1d4ed8',
+            open: true,
+            isDeduction: false,
+            autoFillDefault: true,
+            fields: [
+              { key: 'rent', label: '家賃', value: 30000, min: 0, max: 100000, step: 1000, custom: false },
+              { key: 'device_fee', label: '端末費', value: 5000, min: 0, max: 30000, step: 500, custom: false },
+              { key: 'telecom_fee', label: '通信費', value: 5000, min: 0, max: 20000, step: 500, custom: false },
+              { key: 'sub_device_fee', label: '準端末費', value: 5000, min: 0, max: 20000, step: 500, custom: false }
+            ]
+          },
+          {
+            key: 'living_transport',
+            number: '③',
+            label: '準固定費',
+            color: '#15803d',
+            open: true,
+            isDeduction: false,
+            autoFillDefault: false,
+            fields: [
+              { key: 'transport_fee', label: '交通費', value: 5000, min: 0, max: 30000, step: 500, custom: false },
+              { key: 'living_expenses', label: '生活費', value: 10000, min: 0, max: 50000, step: 1000, custom: false }
+            ]
+          },
+          {
+            key: 'subs_entertainment',
+            number: '④',
+            label: '娯楽費',
+            color: '#b45309',
+            open: true,
+            isDeduction: false,
+            autoFillDefault: false,
+            fields: [
+              { key: 'subscriptions', label: 'サブスク', value: 2000, min: 0, max: 15000, step: 500, custom: false },
+              { key: 'memberships', label: 'メンバーシップ', value: 1000, min: 0, max: 15000, step: 500, custom: false },
+              { key: 'in_app_purchases', label: '課金', value: 10000, min: 0, max: 50000, step: 1000, custom: false }
+            ]
+          },
+          {
+            key: 'free_and_social',
+            number: '⑤',
+            label: '自由費',
+            color: '#6d28d9',
+            open: true,
+            isDeduction: false,
+            autoFillDefault: false,
+            fields: [
+              { key: 'free_money', label: '自由費', value: 12000, min: 0, max: 80000, step: 1000, custom: false },
+              { key: 'social_money', label: '交流費', value: 8000, min: 0, max: 80000, step: 1000, custom: false }
+            ]
+          }
+        ]
+      };
+    }
+
+    function getDefaultQuickPresets() {
+      return [
+        { id: 'qp_1', categoryKey: 'free_and_social', itemName: '自由費', amount: 500, memo: 'ちょこっと買い物' },
+        { id: 'qp_2', categoryKey: 'free_and_social', itemName: '自由費', amount: 1000, memo: '自由費支出' },
+        { id: 'qp_3', categoryKey: 'free_and_social', itemName: '交流費', amount: 1500, memo: 'お出かけ・飲食' },
+        { id: 'qp_4', categoryKey: 'living_transport', itemName: '交通費', amount: 1000, memo: 'Suicaチャージ' },
+        { id: 'qp_5', categoryKey: 'living_transport', itemName: '生活費', amount: 1000, memo: '日用品・消耗品' },
+        { id: 'qp_6', categoryKey: 'subs_entertainment', itemName: '課金', amount: 1000, memo: 'アプリ課金' }
+      ];
+    }
+
+    function getDefaultState() {
+      const planner = getDefaultPlannerState();
+      return {
+        activeTab: 'planner',
+        selectedMonth: getCurrentYearMonth(),
+        gasWebAppUrl: '',
+        clockColor: 'black',
+        bgImages: [],
+        grossIncome: planner.grossIncome,
+        commuteAllowance: planner.commuteAllowance,
+        categories: planner.categories,
+        quickPresets: getDefaultQuickPresets(),
+        ledgerByMonth: {}
+      };
+    }
+
+    function getZeroResetState() {
+      const base = getDefaultState();
+      return {
+        activeTab: 'planner',
+        selectedMonth: getCurrentYearMonth(),
+        gasWebAppUrl: '',
+        clockColor: 'black',
+        bgImages: [],
+        grossIncome: 0,
+        commuteAllowance: 0,
+        categories: base.categories.map((cat) => ({
+          ...cat,
+          open: true,
+          fields: cat.fields.map((f) => ({
+            ...f,
+            value: 0
+          }))
+        })),
+        quickPresets: getDefaultQuickPresets(),
+        ledgerByMonth: {}
+      };
+    }
+
+    function validateAndNormalizeState(candidate) {
+      const defaults = getDefaultState();
+      if (!candidate || typeof candidate !== 'object' || !Array.isArray(candidate.categories)) {
+        return defaults;
+      }
+
+      const normalizedCategories = defaults.categories.map((defCat) => {
+        const foundCat = candidate.categories.find((c) => c && c.key === defCat.key);
+        if (!foundCat || !Array.isArray(foundCat.fields)) return defCat;
+
+        const normalizedFields = foundCat.fields
+          .filter((f) => f && typeof f.label === 'string' && f.label.trim() !== '')
+          .map((f, idx) => ({
+            key: typeof f.key === 'string' ? f.key : `${defCat.key}_item_${idx}`,
+            label: f.label.trim(),
+            value: Math.max(0, Number(f.value) || 0),
+            min: 0,
+            max: Math.max(10000, Number(f.max) || 50000),
+            step: Math.max(100, Number(f.step) || 500),
+            custom: Boolean(f.custom)
+          }));
+
+        return {
+          ...defCat,
+          open: typeof foundCat.open === 'boolean' ? foundCat.open : defCat.open,
+          fields: normalizedFields.length > 0 ? normalizedFields : defCat.fields
+        };
+      });
+
+      const normalizedLedger = {};
+      if (candidate.ledgerByMonth && typeof candidate.ledgerByMonth === 'object') {
+        Object.keys(candidate.ledgerByMonth).forEach((monthKey) => {
+          const list = candidate.ledgerByMonth[monthKey];
+          if (Array.isArray(list)) {
+            normalizedLedger[monthKey] = list
+              .filter((e) => e && typeof e.itemName === 'string')
+              .map((e, i) => ({
+                id: typeof e.id === 'string' ? e.id : `entry_${monthKey}_${i}_${Date.now()}`,
+                date: typeof e.date === 'string' ? e.date : `${monthKey}-01`,
+                time: typeof e.time === 'string' && /^\d{2}:\d{2}$/.test(e.time) ? e.time : '00:00',
+                createdAt: typeof e.createdAt === 'number' && !Number.isNaN(e.createdAt) ? e.createdAt : 0,
+                categoryKey: typeof e.categoryKey === 'string' ? e.categoryKey : 'free_and_social',
+                itemName: e.itemName.trim(),
+                amount: Math.max(0, Number(e.amount) || 0),
+                memo: typeof e.memo === 'string' ? e.memo : '',
+                source: typeof e.source === 'string' ? e.source : '手入力',
+                synced: Boolean(e.synced)
+              }));
+          }
+        });
+      }
+
+      const normalizedPresets = Array.isArray(candidate.quickPresets) && candidate.quickPresets.length > 0
+        ? candidate.quickPresets
+            .filter((p) => p && typeof p.itemName === 'string' && p.itemName.trim() !== '')
+            .map((p, idx) => ({
+              id: typeof p.id === 'string' ? p.id : `qp_${idx}_${Date.now()}`,
+              categoryKey: typeof p.categoryKey === 'string' ? p.categoryKey : 'free_and_social',
+              itemName: p.itemName.trim(),
+              amount: Math.max(1, Number(p.amount) || 500),
+              memo: typeof p.memo === 'string' ? p.memo.trim() : ''
+            }))
+        : getDefaultQuickPresets();
+
+      return {
+        activeTab: 'planner',
+        selectedMonth:
+          typeof candidate.selectedMonth === 'string' && /^\d{4}-\d{2}$/.test(candidate.selectedMonth)
+            ? candidate.selectedMonth
+            : getCurrentYearMonth(),
+        gasWebAppUrl: typeof candidate.gasWebAppUrl === 'string' ? candidate.gasWebAppUrl.trim() : '',
+        clockColor: CLOCK_GLOW_STYLES[candidate.clockColor] ? candidate.clockColor : 'black',
+        bgImages: Array.isArray(candidate.bgImages)
+          ? candidate.bgImages.filter((s) => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 3)
+          : [],
+        grossIncome: Math.max(0, Number(candidate.grossIncome) || 0),
+        commuteAllowance: Math.max(0, Number(candidate.commuteAllowance) || 0),
+        categories: normalizedCategories,
+        quickPresets: normalizedPresets,
+        ledgerByMonth: normalizedLedger
+      };
+    }
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return validateAndNormalizeState(JSON.parse(raw));
+        }
+        for (const legacyKey of LEGACY_STORAGE_KEYS) {
+          const legacyRaw = localStorage.getItem(legacyKey);
+          if (legacyRaw) {
+            return validateAndNormalizeState(JSON.parse(legacyRaw));
+          }
+        }
+      } catch (e) {
+        console.warn('保存データの読み込みに失敗したため初期値を使用します:', e);
+      }
+      return getDefaultState();
+    }
+
+    let state = loadInitialState();
+    let activeModalCategoryKey = null;
+    let isEditingPresets = false;
+    let editingPresetId = null;
+
+    function formatYen(amount) {
+      const sign = amount < 0 ? '-' : '';
+      return `${sign}¥${Math.abs(Math.round(amount)).toLocaleString('ja-JP')}`;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('自動保存に失敗しました（画像容量上限などの可能性）:', e);
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = message;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function openConfirmDialog({ title, message, buttons }) {
+      const modal = document.getElementById('confirm-modal');
+      const titleEl = document.getElementById('confirm-modal-title');
+      const msgEl = document.getElementById('confirm-modal-message');
+      const actionsEl = document.getElementById('confirm-modal-actions');
+
+      titleEl.textContent = title || '確認';
+      msgEl.textContent = message || '';
+      actionsEl.innerHTML = '';
+
+      function closeConfirm() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      document.getElementById('close-confirm-btn').onclick = closeConfirm;
+
+      buttons.forEach((btnConfig) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = btnConfig.label;
+        btn.className = btnConfig.className || 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 cursor-pointer';
+        btn.onclick = () => {
+          closeConfirm();
+          if (typeof btnConfig.onClick === 'function') {
+            btnConfig.onClick();
+          }
+        };
+        actionsEl.appendChild(btn);
+      });
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    /**
+     * リアルタイム秒数時計（対象色発光付き）
+     */
+    function updateLiveClock() {
+      const clockEl = document.getElementById('live-clock-display');
+      if (!clockEl) return;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      clockEl.textContent = `${hh}:${mm}:${ss}`;
+    }
+
+    function applyClockColor(colorKey) {
+      const validKey = CLOCK_GLOW_STYLES[colorKey] ? colorKey : 'black';
+      state.clockColor = validKey;
+      const stylePair = CLOCK_GLOW_STYLES[validKey];
+      const clockEl = document.getElementById('live-clock-display');
+      const boxEl = document.getElementById('live-clock-box');
+      if (clockEl) {
+        clockEl.className = `text-lg sm:text-2xl font-extrabold tabular-nums tracking-wider transition-all duration-300 ${stylePair.text}`;
+      }
+      if (boxEl) {
+        boxEl.className = `px-3.5 py-1.5 rounded-xl bg-white border border-stone-200/90 transition-all duration-300 ${stylePair.box}`;
+      }
+      document.querySelectorAll('.clock-color-btn').forEach((btn) => {
+        const isSelected = btn.getAttribute('data-clock-color') === validKey;
+        btn.classList.toggle('ring-2', isSelected);
+        btn.classList.toggle('ring-stone-500', isSelected);
+        btn.classList.toggle('scale-110', isSelected);
+      });
+    }
+
+    /**
+     * 背景スライドショー（最大3枚・0枚時はノーマル背景）
+     */
+    let bgSlideTimer = null;
+    let bgSlideIndex = 0;
+    let bgActiveLayer = 'a';
+
+    function updateBgSlideshow() {
+      const container = document.getElementById('bg-slideshow-container');
+      const layerA = document.getElementById('bg-slide-layer-a');
+      const layerB = document.getElementById('bg-slide-layer-b');
+      const badge = document.getElementById('menu-bg-count-badge');
+
+      const images = Array.isArray(state.bgImages) ? state.bgImages.slice(0, 3) : [];
+
+      if (badge) {
+        badge.textContent = images.length === 0 ? 'ノーマル' : `${images.length}枚表示中`;
+      }
+
+      clearInterval(bgSlideTimer);
+      bgSlideTimer = null;
+
+      if (!container || !layerA || !layerB) return;
+
+      if (images.length === 0) {
+        container.classList.add('hidden');
+        layerA.style.backgroundImage = '';
+        layerB.style.backgroundImage = '';
+        return;
+      }
+
+      container.classList.remove('hidden');
+      bgSlideIndex = 0;
+      bgActiveLayer = 'a';
+      layerA.style.backgroundImage = `url("${images[0]}")`;
+      layerA.classList.remove('opacity-0');
+      layerA.classList.add('opacity-100');
+      layerB.classList.remove('opacity-100');
+      layerB.classList.add('opacity-0');
+
+      if (images.length >= 2) {
+        bgSlideTimer = setInterval(() => {
+          bgSlideIndex = (bgSlideIndex + 1) % images.length;
+          const nextUrl = images[bgSlideIndex];
+          if (bgActiveLayer === 'a') {
+            layerB.style.backgroundImage = `url("${nextUrl}")`;
+            layerB.classList.remove('opacity-0');
+            layerB.classList.add('opacity-100');
+            layerA.classList.remove('opacity-100');
+            layerA.classList.add('opacity-0');
+            bgActiveLayer = 'b';
+          } else {
+            layerA.style.backgroundImage = `url("${nextUrl}")`;
+            layerA.classList.remove('opacity-0');
+            layerA.classList.add('opacity-100');
+            layerB.classList.remove('opacity-100');
+            layerB.classList.add('opacity-0');
+            bgActiveLayer = 'a';
+          }
+        }, 6000);
+      }
+    }
+
+    function renderBgSlotsModal() {
+      const grid = document.getElementById('bg-slots-grid');
+      const addLabel = document.getElementById('add-bg-image-label');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      const images = Array.isArray(state.bgImages) ? state.bgImages.slice(0, 3) : [];
+
+      for (let i = 0; i < 3; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'relative aspect-square rounded-xl border border-stone-200 bg-stone-50 overflow-hidden flex items-center justify-center';
+
+        if (images[i]) {
+          slot.innerHTML = `
+            <img src="${images[i]}" alt="背景画像${i + 1}" class="w-full h-full object-cover" />
+            <span class="absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-900/75 text-white tabular-nums">${i + 1}枚目</span>
+          `;
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'この画像を削除';
+          delBtn.className = 'absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-700/90 hover:bg-rose-800 text-white text-xs font-bold flex items-center justify-center shadow cursor-pointer';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', () => {
+            state.bgImages.splice(i, 1);
+            renderBgSlotsModal();
+            updateBgSlideshow();
+            saveState();
+            showToast(state.bgImages.length === 0 ? 'ノーマル背景に戻しました' : '背景画像を削除しました');
+          });
+          slot.appendChild(delBtn);
+        } else {
+          slot.innerHTML = `
+            <div class="text-center p-2">
+              <span class="block text-[11px] font-bold text-stone-400">${i + 1}枚目</span>
+              <span class="block text-[10px] text-stone-300 mt-0.5">未設定</span>
+            </div>
+          `;
+        }
+        grid.appendChild(slot);
+      }
+
+      if (addLabel) {
+        if (images.length >= 3) {
+          addLabel.classList.add('opacity-40', 'pointer-events-none');
+        } else {
+          addLabel.classList.remove('opacity-40', 'pointer-events-none');
+        }
+      }
+    }
+
+    const bgSlideshowModal = document.getElementById('bg-slideshow-modal');
+
+    document.getElementById('open-bg-modal-btn').addEventListener('click', () => {
+      closeHeaderMenu();
+      renderBgSlotsModal();
+      bgSlideshowModal.classList.remove('hidden');
+      bgSlideshowModal.classList.add('flex');
+    });
+
+    function closeBgModal() {
+      bgSlideshowModal.classList.add('hidden');
+      bgSlideshowModal.classList.remove('flex');
+    }
+
+    document.getElementById('close-bg-modal-btn').addEventListener('click', closeBgModal);
+    document.getElementById('done-bg-modal-btn').addEventListener('click', closeBgModal);
+
+    document.getElementById('clear-all-bg-btn').addEventListener('click', () => {
+      state.bgImages = [];
+      renderBgSlotsModal();
+      updateBgSlideshow();
+      saveState();
+      showToast('背景画像をすべて解除し、ノーマル背景に戻しました');
+    });
+
+    document.getElementById('bg-image-file-input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      if (!Array.isArray(state.bgImages)) state.bgImages = [];
+      const remainingSlots = 3 - state.bgImages.length;
+      if (remainingSlots <= 0) {
+        showToast('背景画像は最大3枚まで登録できます');
+        e.target.value = '';
+        return;
+      }
+
+      const targetFiles = files.slice(0, remainingSlots);
+      try {
+        for (const file of targetFiles) {
+          const { base64Data, mimeType } = await resizeImageToBase64(file, 1440);
+          state.bgImages.push(`data:${mimeType};base64,${base64Data}`);
+        }
+        renderBgSlotsModal();
+        updateBgSlideshow();
+        saveState();
+        showToast(`背景画像を登録しました（現在 ${state.bgImages.length}/3枚）`);
+      } catch (err) {
+        showToast('画像の読み込みに失敗しました');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // ヘッダー三点リーダー（︙）メニューの開閉制御
+    const headerMenuBtn = document.getElementById('header-menu-btn');
+    const headerDropdownMenu = document.getElementById('header-dropdown-menu');
+
+    function closeHeaderMenu() {
+      headerDropdownMenu.classList.add('hidden');
+    }
+
+    headerMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      headerDropdownMenu.classList.toggle('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!headerDropdownMenu.contains(e.target) && !headerMenuBtn.contains(e.target)) {
+        closeHeaderMenu();
+      }
+    });
+
+    document.querySelectorAll('.clock-color-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosenColor = btn.getAttribute('data-clock-color');
+        applyClockColor(chosenColor);
+        saveState();
+      });
+    });
+
+    /**
+     * タブ切り替え（左：予算 ／ 右：家計簿）
+     */
+    function switchTab(tabName) {
+      state.activeTab = tabName === 'ledger' ? 'ledger' : 'planner';
+      const plannerView = document.getElementById('view-planner');
+      const ledgerView = document.getElementById('view-ledger');
+      const btnPlanner = document.getElementById('tab-btn-planner');
+      const btnLedger = document.getElementById('tab-btn-ledger');
+
+      if (state.activeTab === 'planner') {
+        plannerView.classList.remove('hidden');
+        ledgerView.classList.add('hidden');
+        btnPlanner.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white text-stone-900 shadow-xs';
+        btnLedger.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer text-stone-600 hover:text-stone-900';
+      } else {
+        plannerView.classList.add('hidden');
+        ledgerView.classList.remove('hidden');
+        btnLedger.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white text-stone-900 shadow-xs';
+        btnPlanner.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer text-stone-600 hover:text-stone-900';
+        syncLedgerFormOptions();
+        renderLedgerView();
+      }
+      saveState();
+    }
+
+    document.getElementById('tab-btn-planner').addEventListener('click', () => switchTab('planner'));
+    document.getElementById('tab-btn-ledger').addEventListener('click', () => switchTab('ledger'));
+    document.getElementById('goto-ledger-cta').addEventListener('click', () => {
+      switchTab('ledger');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    /**
+     * 予算上の各合計金額を計算（月収＝基本給＋交通費支給）
+     */
+    function computeMetrics() {
+      let payrollTotal = 0;
+      let expenseTotal = 0;
+      const categoryTotals = {};
+
+      state.categories.forEach((cat) => {
+        const sum = cat.fields.reduce((acc, f) => acc + (Number(f.value) || 0), 0);
+        categoryTotals[cat.key] = sum;
+        if (cat.isDeduction) {
+          payrollTotal += sum;
+        } else {
+          expenseTotal += sum;
+        }
+      });
+
+      const baseSalary = Number(state.grossIncome) || 0;
+      const commuteAllowance = Number(state.commuteAllowance) || 0;
+      const totalGross = baseSalary + commuteAllowance;
+      const netIncome = totalGross - payrollTotal;
+      const finalSavings = netIncome - expenseTotal;
+      const savingsRate = netIncome > 0 ? Math.round((finalSavings / netIncome) * 1000) / 10 : 0;
+
+      return {
+        baseSalary,
+        commuteAllowance,
+        totalGross,
+        payrollTotal,
+        netIncome,
+        expenseTotal,
+        finalSavings,
+        savingsRate,
+        categoryTotals
+      };
+    }
+
+    /**
+     * 予算タブのサマリー＆構成比バー更新
+     */
+    function updatePlannerSummary() {
+      const m = computeMetrics();
+
+      document.getElementById('gross-total-display').textContent = formatYen(m.totalGross);
+      document.getElementById('summary-gross').textContent = formatYen(m.totalGross);
+      document.getElementById('summary-net').textContent = formatYen(m.netIncome);
+      document.getElementById('summary-expense').textContent = formatYen(m.expenseTotal);
+
+      document.getElementById('net-income-card-value').textContent = formatYen(m.netIncome);
+      document.getElementById('net-formula-caption').textContent =
+        `月収 ${formatYen(m.totalGross)}（基本給 ${formatYen(m.baseSalary)}＋交通費 ${formatYen(m.commuteAllowance)}） − 給与天引き ${formatYen(m.payrollTotal)}`;
+
+      const savingsEl = document.getElementById('final-savings-display');
+      savingsEl.textContent = formatYen(m.finalSavings);
+      if (m.finalSavings < 0) {
+        savingsEl.className = 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-rose-700';
+      } else {
+        savingsEl.className = 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-stone-900';
+      }
+
+      const badgeEl = document.getElementById('savings-rate-badge');
+      badgeEl.textContent = `手取り貯蓄率 ${m.savingsRate.toFixed(1)}%`;
+      if (m.finalSavings < 0) {
+        badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 tabular-nums';
+      } else {
+        badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums';
+      }
+
+      const statusTextEl = document.getElementById('balance-status-text');
+      if (m.finalSavings < 0) {
+        statusTextEl.textContent = `赤字（${formatYen(Math.abs(m.finalSavings))} 超過）`;
+        statusTextEl.className = 'font-bold text-rose-700';
+      } else {
+        statusTextEl.textContent = `黒字予算（残り ${formatYen(m.finalSavings)}）`;
+        statusTextEl.className = 'font-medium text-emerald-800';
+      }
+
+      state.categories.forEach((cat) => {
+        const badge = document.getElementById(`cat-total-${cat.key}`);
+        if (badge) {
+          badge.textContent = `合計：${formatYen(m.categoryTotals[cat.key])}`;
+        }
+      });
+
+      const barEl = document.getElementById('stacked-bar');
+      const legendEl = document.getElementById('bar-legend');
+      barEl.innerHTML = '';
+      legendEl.innerHTML = '';
+
+      const base = Math.max(m.totalGross, m.payrollTotal + m.expenseTotal, 1);
+      const segments = [
+        ...state.categories.map((cat) => ({
+          label: `${cat.number} ${cat.label}`,
+          amount: m.categoryTotals[cat.key],
+          color: cat.color
+        })),
+        ...(m.finalSavings > 0
+          ? [{ label: '最終貯蓄額', amount: m.finalSavings, color: '#0f766e' }]
+          : [])
+      ];
+
+      segments.forEach((seg) => {
+        if (seg.amount <= 0) return;
+        const pct = (seg.amount / base) * 100;
+        const piece = document.createElement('div');
+        piece.style.width = `${pct}%`;
+        piece.style.backgroundColor = seg.color;
+        piece.title = `${seg.label}: ${formatYen(seg.amount)} (${pct.toFixed(1)}%)`;
+        barEl.appendChild(piece);
+
+        const leg = document.createElement('span');
+        leg.className = 'inline-flex items-center gap-1.5 tabular-nums';
+        leg.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color:${seg.color}"></span>
+          <span>${seg.label} (${Math.round(pct)}%)</span>
+        `;
+        legendEl.appendChild(leg);
+      });
+    }
+
+    /**
+     * 予算カテゴリカード生成
+     */
+    function createPlannerCategoryCard(cat) {
+      const m = computeMetrics();
+      const catSum = m.categoryTotals[cat.key] || 0;
+
+      const card = document.createElement('section');
+      card.className = 'bg-white/95 rounded-2xl border border-stone-200/90 shadow-xs overflow-hidden transition-all';
+
+      const header = document.createElement('div');
+      header.className = 'w-full flex items-center justify-between px-5 py-4 text-left hover:bg-stone-50/70 transition-colors cursor-pointer select-none';
+      header.setAttribute('role', 'button');
+      header.setAttribute('tabindex', '0');
+
+      header.innerHTML = `
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full shrink-0" style="background-color:${cat.color}"></span>
+          <h3 class="text-base sm:text-lg font-bold text-stone-900">
+            ${cat.number} ${cat.label}
+          </h3>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="cat-total-${cat.key}" class="text-sm sm:text-base font-bold tabular-nums text-stone-800">
+            合計：${formatYen(catSum)}
+          </span>
+          <span class="text-xs text-stone-400 transition-transform duration-200 ${cat.open ? 'rotate-180' : ''}">
+            ▼
+          </span>
+        </div>
+      `;
+
+      const body = document.createElement('div');
+      body.className = `px-5 pb-5 pt-1 border-t border-stone-100 space-y-4 ${cat.open ? '' : 'hidden'}`;
+
+      function toggleCategoryOpen() {
+        cat.open = !cat.open;
+        body.classList.toggle('hidden', !cat.open);
+        const arrow = header.querySelector('span:last-child');
+        if (arrow) arrow.classList.toggle('rotate-180', cat.open);
+        saveState();
+      }
+
+      header.addEventListener('click', toggleCategoryOpen);
+      header.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleCategoryOpen();
+        }
+      });
+
+      cat.fields.forEach((field) => {
+        const row = document.createElement('div');
+        row.className = 'space-y-1.5 pt-2 first:pt-1';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center justify-between gap-2';
+
+        const labelWrap = document.createElement('div');
+        labelWrap.className = 'flex items-center gap-2';
+        labelWrap.innerHTML = `
+          <label class="text-sm sm:text-base font-semibold text-stone-800">${field.label}</label>
+          ${field.custom ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">追加項目</span>' : ''}
+        `;
+
+        const controlsWrap = document.createElement('div');
+        controlsWrap.className = 'flex items-center gap-1.5';
+
+        const yenPrefix = document.createElement('span');
+        yenPrefix.className = 'text-xs sm:text-sm font-semibold text-stone-500';
+        yenPrefix.textContent = '¥';
+
+        const numInput = document.createElement('input');
+        numInput.type = 'number';
+        numInput.min = '0';
+        numInput.max = '2000000';
+        numInput.step = String(field.step || 500);
+        numInput.value = String(field.value);
+        numInput.className = 'w-28 sm:w-32 text-right text-sm sm:text-base font-bold tabular-nums px-2.5 py-1 rounded-xl border border-stone-300 bg-stone-50 focus:bg-white focus:border-stone-800 focus:outline-none transition-colors';
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.min = String(field.min || 0);
+        slider.max = String(Math.max(field.max || 50000, field.value));
+        slider.step = String(field.step || 500);
+        slider.value = String(field.value);
+        slider.className = 'w-full';
+
+        slider.addEventListener('input', () => {
+          const val = Math.max(0, Number(slider.value) || 0);
+          field.value = val;
+          numInput.value = String(val);
+          updatePlannerSummary();
+          saveState();
+        });
+
+        numInput.addEventListener('input', () => {
+          const val = Math.max(0, Number(numInput.value) || 0);
+          field.value = val;
+          if (val > Number(slider.max)) {
+            slider.max = String(val);
+          }
+          slider.value = String(val);
+          updatePlannerSummary();
+          saveState();
+        });
+
+        controlsWrap.appendChild(yenPrefix);
+        controlsWrap.appendChild(numInput);
+
+        if (field.custom || cat.fields.length > 1) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'この項目を削除';
+          delBtn.className = 'ml-1 p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer';
+          delBtn.innerHTML = `
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          `;
+          delBtn.addEventListener('click', () => {
+            cat.fields = cat.fields.filter((f) => f.key !== field.key);
+            renderPlannerCategories();
+            updatePlannerSummary();
+            saveState();
+            showToast(`「${field.label}」を削除しました`);
+          });
+          controlsWrap.appendChild(delBtn);
+        }
+
+        topRow.appendChild(labelWrap);
+        topRow.appendChild(controlsWrap);
+        row.appendChild(topRow);
+        row.appendChild(slider);
+        body.appendChild(row);
+      });
+
+      const addRow = document.createElement('div');
+      addRow.className = 'pt-2 flex justify-end';
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200/80 transition-colors cursor-pointer';
+      addBtn.innerHTML = `<span>＋</span><span>「${cat.label}」に項目を追加</span>`;
+      addBtn.addEventListener('click', () => openAddItemModal(cat));
+      addRow.appendChild(addBtn);
+      body.appendChild(addRow);
+
+      card.appendChild(header);
+      card.appendChild(body);
+      return card;
+    }
+
+    function renderPlannerCategories() {
+      const payrollContainer = document.getElementById('payroll-section-container');
+      const expenseContainer = document.getElementById('expense-sections-container');
+      payrollContainer.innerHTML = '';
+      expenseContainer.innerHTML = '';
+
+      state.categories.forEach((cat) => {
+        const card = createPlannerCategoryCard(cat);
+        if (cat.isDeduction) {
+          payrollContainer.appendChild(card);
+        } else {
+          expenseContainer.appendChild(card);
+        }
+      });
+    }
+
+    function getMonthEntries(monthKey) {
+      if (!state.ledgerByMonth[monthKey]) {
+        state.ledgerByMonth[monthKey] = [];
+      }
+      return state.ledgerByMonth[monthKey];
+    }
+
+    function getCategoryMeta(categoryKey) {
+      return state.categories.find((c) => c.key === categoryKey) || state.categories[state.categories.length - 1];
+    }
+
+    /**
+     * ワンタップボタン描画（追加・変更・削除対応）
+     */
+    function renderQuickPresets() {
+      const container = document.getElementById('quick-expense-buttons');
+      const editToggleBtn = document.getElementById('toggle-edit-presets-btn');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (editToggleBtn) {
+        if (isEditingPresets) {
+          editToggleBtn.textContent = '✓ 編集完了';
+          editToggleBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-teal-700 bg-teal-50 text-teal-900 hover:bg-teal-100 transition-colors cursor-pointer';
+        } else {
+          editToggleBtn.textContent = '変更・削除';
+          editToggleBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-stone-300 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer';
+        }
+      }
+
+      if (!state.quickPresets || state.quickPresets.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-4 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-xl">
+            ワンタップボタンがありません。右上の「＋ 追加」から作成できます。
+          </div>
+        `;
+        return;
+      }
+
+      state.quickPresets.forEach((preset) => {
+        const catMeta = getCategoryMeta(preset.categoryKey);
+        const wrapper = document.createElement('div');
+        wrapper.className = `relative flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-all ${
+          isEditingPresets
+            ? 'border-amber-300 bg-amber-50/50'
+            : 'border-stone-200 bg-stone-50/90 hover:bg-stone-100 cursor-pointer'
+        }`;
+
+        const infoDiv = document.createElement('div');
+        infoDiv.className = 'min-w-0 flex-1';
+        infoDiv.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${catMeta.color}"></span>
+            <span class="text-xs sm:text-sm font-bold text-stone-900 truncate">${preset.itemName}</span>
+          </div>
+          <div class="text-[10px] text-stone-500 truncate mt-0.5">${preset.memo || catMeta.label}</div>
+        `;
+
+        wrapper.appendChild(infoDiv);
+
+        if (isEditingPresets) {
+          const actionsDiv = document.createElement('div');
+          actionsDiv.className = 'flex items-center gap-1 shrink-0';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-stone-300 text-stone-800 hover:bg-stone-100 cursor-pointer';
+          editBtn.textContent = '変更';
+          editBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openPresetModal(preset);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.quickPresets = state.quickPresets.filter((p) => p.id !== preset.id);
+            renderQuickPresets();
+            saveState();
+            showToast(`ワンタップ「${preset.itemName}」を削除しました`);
+          });
+
+          actionsDiv.appendChild(editBtn);
+          actionsDiv.appendChild(delBtn);
+          wrapper.appendChild(actionsDiv);
+        } else {
+          const priceSpan = document.createElement('span');
+          priceSpan.className = 'text-xs sm:text-sm font-extrabold tabular-nums text-stone-800 shrink-0';
+          priceSpan.textContent = formatYen(preset.amount);
+          wrapper.appendChild(priceSpan);
+
+          wrapper.addEventListener('click', () => {
+            const today = getTodayDateString();
+            const entryDate = today.startsWith(state.selectedMonth) ? today : `${state.selectedMonth}-01`;
+            const nowTime = getCurrentTimeString();
+            addLedgerEntry({
+              date: entryDate,
+              time: nowTime,
+              categoryKey: preset.categoryKey,
+              itemName: preset.itemName,
+              amount: preset.amount,
+              memo: preset.memo,
+              source: 'ワンタップ'
+            });
+            showToast(`「${preset.itemName}」${formatYen(preset.amount)}（${nowTime}）を記入しました`);
+          });
+        }
+
+        container.appendChild(wrapper);
+      });
+    }
+
+    /**
+     * ワンタップ追加・変更モーダル制御
+     */
+    const presetModal = document.getElementById('preset-modal');
+    const presetForm = document.getElementById('preset-form');
+    const presetCatSelect = document.getElementById('preset-category-select');
+    const presetItemInput = document.getElementById('preset-item-name');
+    const presetAmountInput = document.getElementById('preset-amount');
+    const presetMemoInput = document.getElementById('preset-memo');
+
+    function openPresetModal(targetPreset = null) {
+      presetCatSelect.innerHTML = '';
+      state.categories.forEach((cat) => {
+        const opt = document.createElement('option');
+        opt.value = cat.key;
+        opt.textContent = `${cat.number} ${cat.label}`;
+        presetCatSelect.appendChild(opt);
+      });
+
+      if (targetPreset) {
+        editingPresetId = targetPreset.id;
+        document.getElementById('preset-modal-title').textContent = 'ワンタップボタンを変更';
+        presetCatSelect.value = targetPreset.categoryKey;
+        presetItemInput.value = targetPreset.itemName;
+        presetAmountInput.value = String(targetPreset.amount);
+        presetMemoInput.value = targetPreset.memo || '';
+      } else {
+        editingPresetId = null;
+        document.getElementById('preset-modal-title').textContent = 'ワンタップボタンを追加';
+        presetCatSelect.value = 'free_and_social';
+        presetItemInput.value = '';
+        presetAmountInput.value = '500';
+        presetMemoInput.value = '';
+      }
+
+      presetModal.classList.remove('hidden');
+      presetModal.classList.add('flex');
+      setTimeout(() => presetItemInput.focus(), 40);
+    }
+
+    function closePresetModal() {
+      presetModal.classList.add('hidden');
+      presetModal.classList.remove('flex');
+      editingPresetId = null;
+    }
+
+    document.getElementById('open-add-preset-btn').addEventListener('click', () => openPresetModal(null));
+    document.getElementById('close-preset-modal-btn').addEventListener('click', closePresetModal);
+    document.getElementById('cancel-preset-modal-btn').addEventListener('click', closePresetModal);
+
+    document.getElementById('toggle-edit-presets-btn').addEventListener('click', () => {
+      isEditingPresets = !isEditingPresets;
+      renderQuickPresets();
+    });
+
+    presetForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const itemName = presetItemInput.value.trim();
+      const amount = Math.max(1, Number(presetAmountInput.value) || 0);
+      const categoryKey = presetCatSelect.value;
+      const memo = presetMemoInput.value.trim();
+      if (!itemName) return;
+
+      if (editingPresetId) {
+        const target = state.quickPresets.find((p) => p.id === editingPresetId);
+        if (target) {
+          target.categoryKey = categoryKey;
+          target.itemName = itemName;
+          target.amount = amount;
+          target.memo = memo;
+        }
+        showToast(`ワンタップ「${itemName}」を変更しました`);
+      } else {
+        state.quickPresets.push({
+          id: `qp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          categoryKey,
+          itemName,
+          amount,
+          memo
+        });
+        showToast(`ワンタップ「${itemName}」を追加しました`);
+      }
+
+      closePresetModal();
+      renderQuickPresets();
+      saveState();
+    });
+
+    /**
+     * 家計簿フォームのカテゴリ・項目名候補を予算項目と同期
+     */
+    function syncLedgerFormOptions() {
+      const catSelect = document.getElementById('entry-category');
+      const datalist = document.getElementById('entry-item-suggestions');
+      const currentVal = catSelect.value;
+
+      catSelect.innerHTML = '';
+      datalist.innerHTML = '';
+
+      state.categories.forEach((cat) => {
+        const opt = document.createElement('option');
+        opt.value = cat.key;
+        opt.textContent = `${cat.number} ${cat.label}`;
+        catSelect.appendChild(opt);
+
+        cat.fields.forEach((f) => {
+          const dOpt = document.createElement('option');
+          dOpt.value = f.label;
+          datalist.appendChild(dOpt);
+        });
+      });
+
+      if (currentVal && state.categories.some((c) => c.key === currentVal)) {
+        catSelect.value = currentVal;
+      } else {
+        catSelect.value = 'free_and_social';
+      }
+    }
+
+    /**
+     * 家計簿明細の追加（日付＋時刻＋タイムスタンプ付き）
+     */
+    function addLedgerEntry({ date, time, categoryKey, itemName, amount, memo, source }) {
+      const monthKey = date && date.length >= 7 ? date.slice(0, 7) : state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
+      entries.unshift({
+        id: `entry_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        date: date || `${monthKey}-01`,
+        time: time || getCurrentTimeString(),
+        createdAt: Date.now(),
+        categoryKey: categoryKey || 'free_and_social',
+        itemName: itemName.trim(),
+        amount: Math.max(0, Number(amount) || 0),
+        memo: (memo || '').trim(),
+        source: source || '手入力',
+        synced: false
+      });
+
+      if (monthKey !== state.selectedMonth) {
+        state.selectedMonth = monthKey;
+        document.getElementById('ledger-month-picker').value = monthKey;
+      }
+
+      saveState();
+      renderLedgerView();
+    }
+
+    /**
+     * 固定費・給与天引きを今月に一括自動記入
+     */
+    function autoFillFixedAndPayroll() {
+      const monthKey = state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
+      const defaultDate = `${monthKey}-01`;
+      const nowTime = getCurrentTimeString();
+      let addedCount = 0;
+
+      state.categories.forEach((cat) => {
+        cat.fields.forEach((field) => {
+          if ((Number(field.value) || 0) <= 0) return;
+
+          const shouldAutoFill =
+            cat.autoFillDefault ||
+            field.key === 'subscriptions' ||
+            field.key === 'memberships';
+
+          if (!shouldAutoFill) return;
+
+          const alreadyExists = entries.some(
+            (e) => e.categoryKey === cat.key && e.itemName === field.label && e.source === '自動記入'
+          );
+
+          if (!alreadyExists) {
+            entries.push({
+              id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              date: defaultDate,
+              time: nowTime,
+              createdAt: Date.now(),
+              categoryKey: cat.key,
+              itemName: field.label,
+              amount: Number(field.value) || 0,
+              memo: '予算設定より自動反映',
+              source: '自動記入',
+              synced: false
+            });
+            addedCount++;
+          }
+        });
+      });
+
+      saveState();
+      renderLedgerView();
+      if (addedCount > 0) {
+        showToast(`${monthKey} に ${addedCount}件の天引き・固定費を自動記入しました`);
+      } else {
+        showToast('すでに今月分の天引き・固定費は自動記入済みです');
+      }
+    }
+
+    /**
+     * 家計簿画面全体の描画（実績サマリー・予算比較・明細リスト）
+     */
+    function renderLedgerView() {
+      const monthKey = state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
+      const m = computeMetrics();
+
+      let actualPayroll = 0;
+      let actualExpense = 0;
+      const actualByCat = {};
+      const actualByItem = {};
+
+      state.categories.forEach((c) => {
+        actualByCat[c.key] = 0;
+      });
+
+      entries.forEach((e) => {
+        const amt = Number(e.amount) || 0;
+        const catMeta = getCategoryMeta(e.categoryKey);
+        actualByCat[catMeta.key] = (actualByCat[catMeta.key] || 0) + amt;
+
+        const itemKey = `${catMeta.key}::${e.itemName}`;
+        actualByItem[itemKey] = (actualByItem[itemKey] || 0) + amt;
+
+        if (catMeta.isDeduction) {
+          actualPayroll += amt;
+        } else {
+          actualExpense += amt;
+        }
+      });
+
+      const effectivePayroll = actualPayroll > 0 ? actualPayroll : m.payrollTotal;
+      const actualNet = m.totalGross - effectivePayroll;
+      const realSavings = actualNet - actualExpense;
+      const budgetRemaining = m.expenseTotal - actualExpense;
+      const diffVsBudget = realSavings - m.finalSavings;
+
+      const realSavingsEl = document.getElementById('ledger-real-savings');
+      realSavingsEl.textContent = formatYen(realSavings);
+      realSavingsEl.className =
+        realSavings < 0
+          ? 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-rose-700'
+          : 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-stone-900';
+
+      const diffBadge = document.getElementById('ledger-diff-badge');
+      const diffSign = diffVsBudget >= 0 ? '+' : '';
+      diffBadge.textContent = `予算比 ${diffSign}${formatYen(diffVsBudget)}`;
+      diffBadge.className =
+        diffVsBudget < 0
+          ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 tabular-nums'
+          : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums';
+
+      document.getElementById('ledger-actual-net').textContent = formatYen(actualNet);
+      document.getElementById('ledger-actual-expense').textContent = formatYen(actualExpense);
+
+      const remEl = document.getElementById('ledger-budget-remaining');
+      remEl.textContent = formatYen(budgetRemaining);
+      remEl.className =
+        budgetRemaining < 0
+          ? 'text-sm sm:text-base font-bold tabular-nums text-rose-700'
+          : 'text-sm sm:text-base font-bold tabular-nums text-emerald-700';
+
+      const burnPct = m.expenseTotal > 0 ? Math.min(100, Math.round((actualExpense / m.expenseTotal) * 100)) : 0;
+      document.getElementById('ledger-burn-rate-text').textContent =
+        `${burnPct}%（${formatYen(actualExpense)} / ${formatYen(m.expenseTotal)}）`;
+      const burnBar = document.getElementById('ledger-burn-bar');
+      burnBar.style.width = `${burnPct}%`;
+      burnBar.className =
+        actualExpense > m.expenseTotal
+          ? 'h-full bg-rose-600 transition-all duration-300'
+          : 'h-full bg-teal-700 transition-all duration-300';
+
+      // カテゴリ・項目別 予算 vs 実績
+      const compareContainer = document.getElementById('budget-vs-actual-container');
+      compareContainer.innerHTML = '';
+
+      state.categories.forEach((cat) => {
+        const budgetCatTotal = m.categoryTotals[cat.key] || 0;
+        const actualCatTotal = actualByCat[cat.key] || 0;
+        const catDiff = budgetCatTotal - actualCatTotal;
+        const pct = budgetCatTotal > 0 ? Math.min(100, Math.round((actualCatTotal / budgetCatTotal) * 100)) : 0;
+
+        const block = document.createElement('div');
+        block.className = 'rounded-xl border border-stone-200/80 bg-stone-50/70 p-3.5 space-y-2.5';
+
+        const headerHtml = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" style="background-color:${cat.color}"></span>
+              <span class="text-sm font-bold text-stone-900">${cat.number} ${cat.label}</span>
+            </div>
+            <div class="flex items-center gap-3 text-xs tabular-nums">
+              <span class="text-stone-500">予算 ${formatYen(budgetCatTotal)}</span>
+              <span class="font-bold text-stone-900">実績 ${formatYen(actualCatTotal)}</span>
+              <span class="font-bold ${catDiff < 0 ? 'text-rose-700' : 'text-emerald-700'}">
+                ${catDiff < 0 ? `超過 ${formatYen(Math.abs(catDiff))}` : `残り ${formatYen(catDiff)}`}
+              </span>
+            </div>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-stone-200/80 overflow-hidden">
+            <div class="h-full transition-all duration-300" style="width:${pct}%; background-color:${catDiff < 0 ? '#be123c' : cat.color};"></div>
+          </div>
+        `;
+        block.innerHTML = headerHtml;
+
+        const itemsGrid = document.createElement('div');
+        itemsGrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1';
+
+        const matchedNames = new Set();
+        cat.fields.forEach((f) => {
+          matchedNames.add(f.label);
+          const itemActual = actualByItem[`${cat.key}::${f.label}`] || 0;
+          const itemRem = f.value - itemActual;
+
+          const itemRow = document.createElement('div');
+          itemRow.className = 'flex items-center justify-between text-xs bg-white px-2.5 py-1.5 rounded-lg border border-stone-200/60 tabular-nums';
+          itemRow.innerHTML = `
+            <span class="font-medium text-stone-700 truncate pr-2">${f.label}</span>
+            <span class="shrink-0">
+              <span class="font-bold text-stone-900">${formatYen(itemActual)}</span>
+              <span class="text-stone-400"> / ${formatYen(f.value)}</span>
+              <span class="ml-1 font-semibold ${itemRem < 0 ? 'text-rose-700' : 'text-teal-700'}">
+                (${itemRem >= 0 ? `残${formatYen(itemRem)}` : `-${formatYen(Math.abs(itemRem))}`})
+              </span>
+            </span>
+          `;
+          itemsGrid.appendChild(itemRow);
+        });
+
+        entries
+          .filter((e) => e.categoryKey === cat.key && !matchedNames.has(e.itemName))
+          .forEach((extraEntry) => {
+            if (matchedNames.has(extraEntry.itemName)) return;
+            matchedNames.add(extraEntry.itemName);
+            const extraSum = actualByItem[`${cat.key}::${extraEntry.itemName}`] || 0;
+            const extraRow = document.createElement('div');
+            extraRow.className = 'flex items-center justify-between text-xs bg-amber-50/70 px-2.5 py-1.5 rounded-lg border border-amber-200/70 tabular-nums';
+            extraRow.innerHTML = `
+              <span class="font-medium text-stone-800 truncate pr-2">${extraEntry.itemName}（予算外）</span>
+              <span class="font-bold text-amber-900 shrink-0">${formatYen(extraSum)}</span>
+            `;
+            itemsGrid.appendChild(extraRow);
+          });
+
+        block.appendChild(itemsGrid);
+        compareContainer.appendChild(block);
+      });
+
+      // 明細リスト描画
+      const listEl = document.getElementById('ledger-entries-list');
+      const countEl = document.getElementById('ledger-entry-count');
+      countEl.textContent = `${entries.length}件`;
+      listEl.innerHTML = '';
+
+      if (entries.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 text-center text-xs sm:text-sm text-stone-400">
+            まだ今月の明細がありません。上の「固定費・給与天引きを自動記入」またはクイックボタン・入力フォームから追加できます。
+          </div>
+        `;
+        return;
+      }
+
+      const sortedEntries = [...entries].sort((a, b) => {
+        const dtA = `${a.date} ${a.time || '00:00'}`;
+        const dtB = `${b.date} ${b.time || '00:00'}`;
+        return dtB.localeCompare(dtA);
+      });
+
+      sortedEntries.forEach((entry) => {
+        const catMeta = getCategoryMeta(entry.categoryKey);
+        const row = document.createElement('div');
+        row.className = 'py-2.5 flex items-center justify-between gap-3 animate-fade-in';
+
+        const sourceBadgeClass =
+          entry.source === '自動記入'
+            ? 'bg-stone-100 text-stone-700 border-stone-200'
+            : entry.source === 'ワンタップ'
+            ? 'bg-amber-50 text-amber-800 border-amber-200'
+            : entry.source === 'レシートAI'
+            ? 'bg-purple-50 text-purple-800 border-purple-200'
+            : 'bg-teal-50 text-teal-800 border-teal-200';
+
+        const syncedBadgeHtml = entry.synced
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">シート記入済</span>`
+          : '';
+
+        row.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold text-stone-500 tabular-nums">${entry.date} ${entry.time || '00:00'}</span>
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-800">
+                <span class="w-2 h-2 rounded-full" style="background-color:${catMeta.color}"></span>
+                ${catMeta.label}
+              </span>
+              <span class="text-xs sm:text-sm font-bold text-stone-900 truncate">${entry.itemName}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded border ${sourceBadgeClass}">${entry.source}</span>
+              ${syncedBadgeHtml}
+            </div>
+            ${entry.memo ? `<p class="text-[11px] text-stone-500 mt-0.5 truncate">${entry.memo}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm sm:text-base font-extrabold tabular-nums text-stone-900">
+              ${formatYen(entry.amount)}
+            </span>
+          </div>
+        `;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'この明細を削除';
+        delBtn.className = 'p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer';
+        delBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        `;
+        delBtn.addEventListener('click', () => {
+          state.ledgerByMonth[monthKey] = entries.filter((item) => item.id !== entry.id);
+          saveState();
+          renderLedgerView();
+          showToast(`「${entry.itemName}」を削除しました`);
+        });
+
+        row.querySelector('div:last-child').appendChild(delBtn);
+        listEl.appendChild(row);
+      });
+    }
+
+    /**
+     * 項目追加モーダル制御
+     */
+    const modal = document.getElementById('add-item-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const newItemNameInput = document.getElementById('new-item-name');
+    const newItemAmountInput = document.getElementById('new-item-amount');
+
+    function openAddItemModal(cat) {
+      activeModalCategoryKey = cat.key;
+      modalTitle.textContent = `「${cat.number} ${cat.label}」に項目を追加`;
+      newItemNameInput.value = '';
+      newItemAmountInput.value = '3000';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => newItemNameInput.focus(), 50);
+    }
+
+    function closeAddItemModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeModalCategoryKey = null;
+    }
+
+    document.getElementById('close-modal-btn').addEventListener('click', closeAddItemModal);
+    document.getElementById('cancel-modal-btn').addEventListener('click', closeAddItemModal);
+
+    document.getElementById('add-item-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = newItemNameInput.value.trim();
+      const amount = Math.max(0, Number(newItemAmountInput.value) || 0);
+      if (!name || !activeModalCategoryKey) return;
+
+      const targetCat = state.categories.find((c) => c.key === activeModalCategoryKey);
+      if (targetCat) {
+        targetCat.open = true;
+        targetCat.fields.push({
+          key: `custom_${Date.now()}`,
+          label: name,
+          value: amount,
+          min: 0,
+          max: Math.max(50000, amount * 2),
+          step: 500,
+          custom: true
+        });
+        renderPlannerCategories();
+        updatePlannerSummary();
+        saveState();
+        showToast(`「${name}」を追加しました`);
+      }
+      closeAddItemModal();
+    });
+
+    /**
+     * 月収（基本給＋交通費支給）スライダー＆数値入力連動
+     */
+    const grossInput = document.getElementById('gross-income-input');
+    const grossSlider = document.getElementById('gross-income-slider');
+    const commuteInput = document.getElementById('commute-allowance-input');
+    const commuteSlider = document.getElementById('commute-allowance-slider');
+
+    grossInput.value = state.grossIncome;
+    grossSlider.value = Math.min(500000, state.grossIncome);
+    if (state.grossIncome > 500000) grossSlider.max = state.grossIncome;
+
+    commuteInput.value = state.commuteAllowance;
+    commuteSlider.value = Math.min(50000, state.commuteAllowance);
+    if (state.commuteAllowance > 50000) commuteSlider.max = state.commuteAllowance;
+
+    grossInput.addEventListener('input', () => {
+      const val = Math.max(0, Number(grossInput.value) || 0);
+      state.grossIncome = val;
+      if (val > Number(grossSlider.max)) grossSlider.max = val;
+      grossSlider.value = val;
+      updatePlannerSummary();
+      saveState();
+    });
+
+    grossSlider.addEventListener('input', () => {
+      const val = Math.max(0, Number(grossSlider.value) || 0);
+      state.grossIncome = val;
+      grossInput.value = val;
+      updatePlannerSummary();
+      saveState();
+    });
+
+    commuteInput.addEventListener('input', () => {
+      const val = Math.max(0, Number(commuteInput.value) || 0);
+      state.commuteAllowance = val;
+      if (val > Number(commuteSlider.max)) commuteSlider.max = val;
+      commuteSlider.value = val;
+      updatePlannerSummary();
+      saveState();
+    });
+
+    commuteSlider.addEventListener('input', () => {
+      const val = Math.max(0, Number(commuteSlider.value) || 0);
+      state.commuteAllowance = val;
+      commuteInput.value = val;
+      updatePlannerSummary();
+      saveState();
+    });
+
+    /**
+     * 家計簿フォーム・月選択イベント
+     */
+    const monthPicker = document.getElementById('ledger-month-picker');
+    const entryDateInput = document.getElementById('entry-date');
+    const entryTimeInput = document.getElementById('entry-time');
+    monthPicker.value = state.selectedMonth;
+
+    function syncDateInputWithSelectedMonth() {
+      const today = getTodayDateString();
+      if (today.startsWith(state.selectedMonth)) {
+        entryDateInput.value = today;
+      } else {
+        entryDateInput.value = `${state.selectedMonth}-01`;
+      }
+      if (entryTimeInput) {
+        entryTimeInput.value = getCurrentTimeString();
+      }
+    }
+
+    monthPicker.addEventListener('change', () => {
+      if (monthPicker.value) {
+        state.selectedMonth = monthPicker.value;
+        syncDateInputWithSelectedMonth();
+        saveState();
+        renderLedgerView();
+      }
+    });
+
+    document.getElementById('auto-fill-fixed-btn').addEventListener('click', autoFillFixedAndPayroll);
+
+    document.getElementById('ledger-entry-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const date = entryDateInput.value || `${state.selectedMonth}-01`;
+      const time = (entryTimeInput && entryTimeInput.value) || getCurrentTimeString();
+      const categoryKey = document.getElementById('entry-category').value;
+      const itemName = document.getElementById('entry-item-name').value.trim();
+      const amount = Math.max(0, Number(document.getElementById('entry-amount').value) || 0);
+      const memo = document.getElementById('entry-memo').value.trim();
+
+      if (!itemName || amount <= 0) return;
+
+      addLedgerEntry({
+        date,
+        time,
+        categoryKey,
+        itemName,
+        amount,
+        memo,
+        source: '手入力'
+      });
+
+      document.getElementById('entry-amount').value = '';
+      document.getElementById('entry-memo').value = '';
+      if (entryTimeInput) entryTimeInput.value = getCurrentTimeString();
+      showToast(`「${itemName}」${formatYen(amount)}（${time}）を記入しました`);
+    });
+
+    document.getElementById('clear-month-entries-btn').addEventListener('click', () => {
+      const monthKey = state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
+      if (entries.length === 0) {
+        showToast('削除する明細がありません');
+        return;
+      }
+      openConfirmDialog({
+        title: `${monthKey} の明細を全削除`,
+        message: `${monthKey} の記入済み明細（${entries.length}件）をすべて削除しますか？`,
+        buttons: [
+          {
+            label: 'キャンセル',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer'
+          },
+          {
+            label: '今月の明細を全削除',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
+            onClick: () => {
+              state.ledgerByMonth[monthKey] = [];
+              saveState();
+              renderLedgerView();
+              showToast(`${monthKey} の明細をすべて削除しました`);
+            }
+          }
+        ]
+      });
+    });
+
+    /**
+     * レシート写真からのAI自動読み取り・記入機能
+     */
+    const receiptCameraInput = document.getElementById('receipt-camera-input');
+    const receiptFileInput = document.getElementById('receipt-file-input');
+    const receiptAiPanel = document.getElementById('receipt-ai-panel');
+    const receiptPreviewImg = document.getElementById('receipt-preview-img');
+    const receiptStatusBadge = document.getElementById('receipt-status-badge');
+    const receiptStoreLabel = document.getElementById('receipt-store-label');
+    const receiptAiSummary = document.getElementById('receipt-ai-summary');
+    const receiptAiActions = document.getElementById('receipt-ai-actions');
+
+    let lastParsedReceipt = null;
+
+    function resizeImageToBase64(file, maxDimension = 1200) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            const base64Data = dataUrl.split(',')[1];
+            resolve({ dataUrl, base64Data, mimeType: 'image/jpeg' });
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function analyzeReceiptImage(file) {
+      if (!file) return;
+
+      lastParsedReceipt = null;
+      receiptAiPanel.classList.remove('hidden');
+      receiptAiActions.classList.add('hidden');
+      receiptStatusBadge.textContent = 'AI解析中...';
+      receiptStatusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-950 animate-pulse';
+      receiptStoreLabel.textContent = '';
+      receiptAiSummary.textContent = 'レシート画像から日付・店舗名・合計金額・カテゴリを自動読み取りしています...';
+
+      try {
+        const { dataUrl, base64Data, mimeType } = await resizeImageToBase64(file, 1200);
+        receiptPreviewImg.src = dataUrl;
+
+        const categoryDescriptions = state.categories
+          .map((c) => `${c.key}: ${c.label}（項目例: ${c.fields.map((f) => f.label).join(', ')}）`)
+          .join('\n');
+
+        const promptText = `あなたは日本の家計簿アシスタントです。添付されたレシート・領収書の画像を読み取り、以下のJSON形式のみを出力してください（マークダウン記法は不要です）。
+対象月が不明な場合のデフォルト日付: ${getTodayDateString()}
+利用可能なカテゴリ一覧:
+${categoryDescriptions}
+
+出力JSONスキーマ:
+{
+  "date": "YYYY-MM-DD形式の日付（読み取れない場合は ${getTodayDateString()}）",
+  "storeName": "店舗名やサービス名（不明なら レシート購入）",
+  "categoryKey": "上記カテゴリ一覧のkeyのうち最も適切なもの1つ",
+  "itemName": "選んだカテゴリ内の項目名（例: 生活費、交通費、自由費、交流費、課金 など）",
+  "amount": 合計支払金額の整数（円、税込合計）,
+  "memo": "購入した主な品目や店舗名の短いメモ"
+}`;
+
+        const apiKey = '';
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: promptText },
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: base64Data
+                    }
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.1
+            }
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`APIエラー (${response.status})`);
+        }
+
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleanedJson = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+        const parsed = JSON.parse(cleanedJson);
+
+        const validCat = state.categories.some((c) => c.key === parsed.categoryKey)
+          ? parsed.categoryKey
+          : 'free_and_social';
+
+        lastParsedReceipt = {
+          date: typeof parsed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : getTodayDateString(),
+          time: getCurrentTimeString(),
+          storeName: String(parsed.storeName || 'レシート購入').trim(),
+          categoryKey: validCat,
+          itemName: String(parsed.itemName || '自由費').trim(),
+          amount: Math.max(0, Math.round(Number(parsed.amount) || 0)),
+          memo: String(parsed.memo || parsed.storeName || 'レシート読み取り').trim()
+        };
+
+        const catMeta = getCategoryMeta(lastParsedReceipt.categoryKey);
+        receiptStatusBadge.textContent = '✓ 読み取り完了';
+        receiptStatusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900';
+        receiptStoreLabel.textContent = `${lastParsedReceipt.date} ${lastParsedReceipt.time} ／ ${lastParsedReceipt.storeName}`;
+        receiptAiSummary.textContent = `【${catMeta.label}】${lastParsedReceipt.itemName}：${formatYen(lastParsedReceipt.amount)}（メモ：${lastParsedReceipt.memo}）`;
+        receiptAiActions.classList.remove('hidden');
+      } catch (err) {
+        console.warn('レシートAI解析エラー:', err);
+        receiptStatusBadge.textContent = '手動確認モード';
+        receiptStatusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-stone-200 text-stone-800';
+        receiptAiSummary.textContent = '画像の自動解析に接続できなかったため、プレビューを見ながら下のフォームへ金額と項目を入力してください。';
+        receiptAiActions.classList.add('hidden');
+      } finally {
+        receiptCameraInput.value = '';
+        receiptFileInput.value = '';
+      }
+    }
+
+    receiptCameraInput.addEventListener('change', (e) => analyzeReceiptImage(e.target.files?.[0]));
+    receiptFileInput.addEventListener('change', (e) => analyzeReceiptImage(e.target.files?.[0]));
+
+    document.getElementById('close-receipt-panel-btn').addEventListener('click', () => {
+      receiptAiPanel.classList.add('hidden');
+      lastParsedReceipt = null;
+    });
+
+    document.getElementById('apply-receipt-to-form-btn').addEventListener('click', () => {
+      if (!lastParsedReceipt) return;
+      document.getElementById('entry-date').value = lastParsedReceipt.date;
+      if (entryTimeInput) entryTimeInput.value = lastParsedReceipt.time || getCurrentTimeString();
+      document.getElementById('entry-category').value = lastParsedReceipt.categoryKey;
+      document.getElementById('entry-item-name').value = lastParsedReceipt.itemName;
+      document.getElementById('entry-amount').value = String(lastParsedReceipt.amount);
+      document.getElementById('entry-memo').value = lastParsedReceipt.memo;
+      showToast('読み取り内容を入力フォームへ反映しました');
+    });
+
+    document.getElementById('direct-add-receipt-btn').addEventListener('click', () => {
+      if (!lastParsedReceipt || lastParsedReceipt.amount <= 0) {
+        showToast('金額が0円のためフォームで金額を確認してください');
+        return;
+      }
+      addLedgerEntry({
+        date: lastParsedReceipt.date,
+        time: lastParsedReceipt.time || getCurrentTimeString(),
+        categoryKey: lastParsedReceipt.categoryKey,
+        itemName: lastParsedReceipt.itemName,
+        amount: lastParsedReceipt.amount,
+        memo: lastParsedReceipt.memo,
+        source: 'レシートAI'
+      });
+      receiptAiPanel.classList.add('hidden');
+      showToast(`レシートから「${lastParsedReceipt.itemName}」${formatYen(lastParsedReceipt.amount)}を記入しました`);
+      lastParsedReceipt = null;
+    });
+
+    /**
+     * スプレッドシートに記入＆連携設定
+     */
+    const sheetsModal = document.getElementById('sheets-modal');
+    const gasUrlInput = document.getElementById('gas-url-input');
+    const sheetsStatusDot = document.getElementById('sheets-status-dot');
+
+    function updateSheetsStatusIndicator() {
+      if (state.gasWebAppUrl && state.gasWebAppUrl.startsWith('https://')) {
+        sheetsStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else {
+        sheetsStatusDot.className = 'w-2 h-2 rounded-full bg-stone-400';
+      }
+    }
+
+    document.getElementById('open-sheets-config-btn').addEventListener('click', () => {
+      gasUrlInput.value = state.gasWebAppUrl || '';
+      sheetsModal.classList.remove('hidden');
+      sheetsModal.classList.add('flex');
+    });
+
+    function closeSheetsModal() {
+      sheetsModal.classList.add('hidden');
+      sheetsModal.classList.remove('flex');
+    }
+
+    document.getElementById('close-sheets-modal-btn').addEventListener('click', closeSheetsModal);
+    document.getElementById('cancel-sheets-modal-btn').addEventListener('click', closeSheetsModal);
+
+    document.getElementById('save-gas-url-btn').addEventListener('click', () => {
+      state.gasWebAppUrl = gasUrlInput.value.trim();
+      saveState();
+      updateSheetsStatusIndicator();
+      closeSheetsModal();
+      showToast(state.gasWebAppUrl ? 'スプレッドシート連携URLを保存しました' : '連携URLをクリアしました');
+    });
+
+    document.getElementById('copy-gas-code-btn').addEventListener('click', async () => {
+      const code = document.getElementById('gas-sample-code').textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast('Apps Scriptコードをコピーしました');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+    });
+
+    function buildSpreadsheetTsv(monthKey, entries) {
+      const header = ['対象月', '日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法'].join('\t');
+      const rows = entries.map((e) => {
+        const catMeta = getCategoryMeta(e.categoryKey);
+        return [
+          monthKey,
+          e.date,
+          e.time || '00:00',
+          catMeta.label,
+          e.itemName,
+          e.amount,
+          (e.memo || '').replace(/\t|\n/g, ' '),
+          e.source
+        ].join('\t');
+      });
+      return [header, ...rows].join('\n');
+    }
+
+    document.getElementById('sync-sheets-btn').addEventListener('click', async () => {
+      const monthKey = state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
+      if (entries.length === 0) {
+        showToast('スプレッドシートに記入する明細がありません');
+        return;
+      }
+
+      const unsyncedEntries = entries.filter((e) => !e.synced);
+      const targetEntries = unsyncedEntries.length > 0 ? unsyncedEntries : entries;
+
+      if (state.gasWebAppUrl && state.gasWebAppUrl.startsWith('https://')) {
+        const btn = document.getElementById('sync-sheets-btn');
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span>送信中...</span>';
+
+        try {
+          const m = computeMetrics();
+          let actualPayroll = 0;
+          let actualExpense = 0;
+          entries.forEach((e) => {
+            const catMeta = getCategoryMeta(e.categoryKey);
+            if (catMeta.isDeduction) actualPayroll += Number(e.amount) || 0;
+            else actualExpense += Number(e.amount) || 0;
+          });
+          const effectivePayroll = actualPayroll > 0 ? actualPayroll : m.payrollTotal;
+          const actualNet = m.totalGross - effectivePayroll;
+          const realSavings = actualNet - actualExpense;
+
+          const payload = {
+            month: monthKey,
+            entries: targetEntries.map((e) => ({
+              date: e.date,
+              time: e.time || '00:00',
+              category: getCategoryMeta(e.categoryKey).label,
+              itemName: e.itemName,
+              amount: e.amount,
+              memo: e.memo || '',
+              source: e.source
+            })),
+            summary: {
+              baseSalary: m.baseSalary,
+              commuteAllowance: m.commuteAllowance,
+              grossIncome: m.totalGross,
+              actualPayroll: effectivePayroll,
+              actualNet,
+              actualExpense,
+              realSavings
+            }
+          };
+
+          await fetch(state.gasWebAppUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+
+          targetEntries.forEach((e) => {
+            e.synced = true;
+          });
+          saveState();
+          renderLedgerView();
+          showToast(`スプレッドシートへ ${targetEntries.length}件を記入しました`);
+        } catch (err) {
+          showToast('送信に失敗しました。連携URLをご確認ください');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      } else {
+        const tsv = buildSpreadsheetTsv(monthKey, targetEntries);
+        try {
+          await navigator.clipboard.writeText(tsv);
+          targetEntries.forEach((e) => {
+            e.synced = true;
+          });
+          saveState();
+          renderLedgerView();
+          showToast(`スプレッドシート貼付用データ（${targetEntries.length}件）をコピーしました！そのままCtrl+Vで貼り付けできます`);
+        } catch (e) {
+          showToast('クリップボードへのコピーに失敗しました');
+        }
+      }
+    });
+
+    /**
+     * リセット（過去1時間以内・今日の追加分・今月だけ0・すべて0にリセット）
+     */
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      closeHeaderMenu();
+      const monthKey = state.selectedMonth;
+      openConfirmDialog({
+        title: 'リセット範囲を選択',
+        message: 'リセットする範囲を選んでください。',
+        buttons: [
+          {
+            label: 'キャンセル',
+            className: 'px-3.5 py-2 rounded-xl text-xs font-medium text-stone-600 hover:bg-stone-100 cursor-pointer'
+          },
+          {
+            label: '過去1時間以内の操作をリセット',
+            className: 'px-3.5 py-2 rounded-xl text-xs font-bold text-stone-800 bg-stone-100 hover:bg-stone-200 border border-stone-300 cursor-pointer',
+            onClick: () => {
+              const cutoff = Date.now() - 60 * 60 * 1000;
+              let removedCount = 0;
+              Object.keys(state.ledgerByMonth).forEach((mKey) => {
+                const before = state.ledgerByMonth[mKey] || [];
+                const after = before.filter((e) => !(e.createdAt && e.createdAt >= cutoff));
+                removedCount += before.length - after.length;
+                state.ledgerByMonth[mKey] = after;
+              });
+              saveState();
+              renderLedgerView();
+              showToast(
+                removedCount > 0
+                  ? `過去1時間以内に追加された明細（${removedCount}件）をリセットしました`
+                  : '過去1時間以内に追加された明細はありません'
+              );
+            }
+          },
+          {
+            label: '今日の追加分をリセット',
+            className: 'px-3.5 py-2 rounded-xl text-xs font-bold text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 cursor-pointer',
+            onClick: () => {
+              const todayStr = getTodayDateString();
+              const startOfToday = new Date();
+              startOfToday.setHours(0, 0, 0, 0);
+              const startMs = startOfToday.getTime();
+              let removedCount = 0;
+
+              Object.keys(state.ledgerByMonth).forEach((mKey) => {
+                const before = state.ledgerByMonth[mKey] || [];
+                const after = before.filter((e) => {
+                  const isAddedToday = (e.createdAt && e.createdAt >= startMs) || (!e.createdAt && e.date === todayStr);
+                  return !isAddedToday;
+                });
+                removedCount += before.length - after.length;
+                state.ledgerByMonth[mKey] = after;
+              });
+              saveState();
+              renderLedgerView();
+              showToast(
+                removedCount > 0
+                  ? `本日追加された明細（${removedCount}件）をリセットしました`
+                  : '本日追加された明細はありません'
+              );
+            }
+          },
+          {
+            label: `今月（${monthKey}）だけ0にする`,
+            className: 'px-3.5 py-2 rounded-xl text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 cursor-pointer',
+            onClick: () => {
+              state.ledgerByMonth[monthKey] = [];
+              saveState();
+              renderLedgerView();
+              showToast(`${monthKey} の家計簿明細を0にリセットしました`);
+            }
+          },
+          {
+            label: 'すべて0にリセットする',
+            className: 'px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
+            onClick: () => {
+              const preservedGasUrl = state.gasWebAppUrl || '';
+              const preservedClockColor = state.clockColor || 'black';
+              const preservedBgImages = Array.isArray(state.bgImages) ? [...state.bgImages] : [];
+              try {
+                localStorage.removeItem(STORAGE_KEY);
+                LEGACY_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+              } catch (e) {
+                console.warn('ストレージ削除エラー:', e);
+              }
+              state = getZeroResetState();
+              state.gasWebAppUrl = preservedGasUrl;
+              state.clockColor = preservedClockColor;
+              state.bgImages = preservedBgImages;
+
+              grossSlider.max = 500000;
+              grossSlider.value = 0;
+              grossInput.value = 0;
+
+              commuteSlider.max = 50000;
+              commuteSlider.value = 0;
+              commuteInput.value = 0;
+
+              applyClockColor(state.clockColor);
+              updateBgSlideshow();
+              syncDateInputWithSelectedMonth();
+              renderQuickPresets();
+              syncLedgerFormOptions();
+              renderPlannerCategories();
+              switchTab('planner');
+              showToast('すべての数字と履歴を0にリセットしました');
+            }
+          }
+        ]
+      });
+    });
+
+    /**
+     * 保存・読込・CSV出力モーダル
+     */
+    const ioModal = document.getElementById('io-modal');
+    const jsonTextarea = document.getElementById('json-textarea');
+
+    document.getElementById('open-io-modal-btn').addEventListener('click', () => {
+      closeHeaderMenu();
+      const exportPayload = {
+        ...state,
+        bgImages: []
+      };
+      jsonTextarea.value = JSON.stringify(exportPayload, null, 2);
+      ioModal.classList.remove('hidden');
+      ioModal.classList.add('flex');
+    });
+
+    function closeIoModal() {
+      ioModal.classList.add('hidden');
+      ioModal.classList.remove('flex');
+    }
+
+    document.getElementById('close-io-modal-btn').addEventListener('click', closeIoModal);
+    document.getElementById('cancel-io-modal-btn').addEventListener('click', closeIoModal);
+
+    document.getElementById('download-json-btn').addEventListener('click', () => {
+      const jsonStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `budget_ledger_${state.selectedMonth}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('バックアップJSONを保存しました');
+    });
+
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+      const monthKey = state.selectedMonth;
+      const entries = getMonthEntries(monthKey);
+      const header = ['日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法'];
+      const rows = entries.map((e) => {
+        const catMeta = getCategoryMeta(e.categoryKey);
+        return [
+          e.date,
+          e.time || '00:00',
+          catMeta.label,
+          e.itemName,
+          e.amount,
+          `"${(e.memo || '').replace(/"/g, '""')}"`,
+          e.source
+        ].join(',');
+      });
+      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kakeibo_${monthKey}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`${monthKey} の家計簿CSVを出力しました`);
+    });
+
+    function applyImportedJson(rawJsonText) {
+      try {
+        const parsed = JSON.parse(rawJsonText);
+        const preservedBg = Array.isArray(state.bgImages) ? [...state.bgImages] : [];
+        state = validateAndNormalizeState(parsed);
+        if ((!state.bgImages || state.bgImages.length === 0) && preservedBg.length > 0) {
+          state.bgImages = preservedBg;
+        }
+        saveState();
+
+        grossInput.value = state.grossIncome;
+        if (state.grossIncome > Number(grossSlider.max)) grossSlider.max = state.grossIncome;
+        grossSlider.value = state.grossIncome;
+
+        commuteInput.value = state.commuteAllowance;
+        if (state.commuteAllowance > Number(commuteSlider.max)) commuteSlider.max = state.commuteAllowance;
+        commuteSlider.value = state.commuteAllowance;
+
+        applyClockColor(state.clockColor);
+        updateBgSlideshow();
+        updateSheetsStatusIndicator();
+        monthPicker.value = state.selectedMonth;
+        syncDateInputWithSelectedMonth();
+        renderQuickPresets();
+        syncLedgerFormOptions();
+        renderPlannerCategories();
+        updatePlannerSummary();
+        renderLedgerView();
+        closeIoModal();
+        showToast('バックアップデータを反映しました');
+      } catch (e) {
+        showToast('JSONの形式が正しくありません');
+      }
+    }
+
+    document.getElementById('apply-json-btn').addEventListener('click', () => {
+      applyImportedJson(jsonTextarea.value);
+    });
+
+    document.getElementById('upload-json-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || '');
+        jsonTextarea.value = content;
+        applyImportedJson(content);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // 初期描画（必ず「予算」タブからスタート）
+    applyClockColor(state.clockColor);
+    updateBgSlideshow();
+    updateSheetsStatusIndicator();
+    updateLiveClock();
+    setInterval(updateLiveClock, 1000);
+    syncDateInputWithSelectedMonth();
+    renderQuickPresets();
+    syncLedgerFormOptions();
+    renderPlannerCategories();
+    updatePlannerSummary();
+    switchTab('planner');
+  </script>
+</body>
+</html>
+```
