@@ -98,6 +98,25 @@
       pointer-events: none;
       animation: confettiFall 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
     }
+    @keyframes crackerBurst {
+      0% {
+        transform: translate(0, 0) scale(0.4) rotate(0deg);
+        opacity: 1;
+      }
+      75% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(540deg);
+        opacity: 0;
+      }
+    }
+    .cracker-piece {
+      position: fixed;
+      z-index: 10000;
+      pointer-events: none;
+      animation: crackerBurst 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
     /* 確変中のゆっくり紙吹雪＆時短中の雪アニメーション */
     @keyframes ambientSnowFall {
       0% {
@@ -1999,11 +2018,6 @@
           <span id="darts-reward-label">獲得収支：0枚</span>
         </div>
 
-        <div class="flex items-center justify-between text-xs font-bold bg-stone-950/80 px-3 py-2 rounded-xl border border-emerald-700/60 text-emerald-200 tabular-nums">
-          <span id="darts-score-label">合計スコア：0 pt</span>
-          <span id="darts-reward-label">獲得メダル：0枚</span>
-        </div>
-
         <div class="flex items-center gap-2">
           <button
             id="darts-eject-now-btn"
@@ -2607,6 +2621,50 @@
       }
     }
 
+    function launchCrackerCelebration() {
+      const colors = ['#fde047', '#f59e0b', '#f43f5e', '#38bdf8', '#34d399', '#c084fc', '#fb7185'];
+      const origins = [
+        { x: window.innerWidth * 0.14, y: window.innerHeight * 0.72, baseAngle: -Math.PI / 3 },
+        { x: window.innerWidth * 0.86, y: window.innerHeight * 0.72, baseAngle: (-2 * Math.PI) / 3 }
+      ];
+
+      function fireBurst(pieceCount) {
+        origins.forEach((origin) => {
+          for (let i = 0; i < pieceCount; i++) {
+            const piece = document.createElement('div');
+            piece.className = 'cracker-piece rounded-xs';
+            const spread = (Math.random() - 0.5) * 1.15;
+            const angle = origin.baseAngle + spread;
+            const dist = 160 + Math.random() * 340;
+            const dx = Math.cos(angle) * dist;
+            const dy = Math.sin(angle) * dist - 40;
+
+            piece.style.left = `${origin.x}px`;
+            piece.style.top = `${origin.y}px`;
+            piece.style.width = `${7 + Math.random() * 7}px`;
+            piece.style.height = `${11 + Math.random() * 9}px`;
+            piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            piece.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+            piece.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+            piece.style.animationDelay = `${Math.random() * 0.1}s`;
+            document.body.appendChild(piece);
+            setTimeout(() => piece.remove(), 1700);
+          }
+        });
+      }
+
+      // 3秒間にわたり連続でクラッカー祝砲＋紙吹雪を打ち上げる
+      fireBurst(34);
+      launchConfetti(70);
+      const burstInterval = setInterval(() => {
+        fireBurst(24);
+        launchConfetti(35);
+      }, 600);
+      setTimeout(() => {
+        clearInterval(burstInterval);
+      }, 3000);
+    }
+
     function pushUndoSnapshot() {
       if (!lastSnapshotJson) return;
       if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== lastSnapshotJson) {
@@ -2793,8 +2851,8 @@
     });
 
     document.getElementById('trigger-confetti-btn').addEventListener('click', () => {
-      launchConfetti();
-      showToast('🎉 おつかれさま！今日もナイス管理！');
+      launchCrackerCelebration();
+      showToast('🎉 クラッカー祝砲！今日もナイス管理！');
     });
 
     // =========================================================================
@@ -2812,6 +2870,10 @@
       hitCount: 0
     };
     let isSlotSpinning = false;
+    let isReachWaitingPush = false;
+    let isRespinWaitingPush = false;
+    let pendingReachResolve = null;
+    let pendingRespinResolve = null;
     let isAutoSpinActive = false;
     let autoSpinTimer = null;
     let pushHoldTimeout = null;
@@ -2988,11 +3050,17 @@
       }
 
       if (spinBtn) {
-        if (isAutoSpinActive) {
-          spinBtn.textContent = `🔥 オートON中（長押しでOFF）`;
+        if (isRespinWaitingPush) {
+          spinBtn.textContent = 'PUSH';
+          spinBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 text-white ring-2 ring-amber-200 animate-pulse active:scale-95 transition-all cursor-pointer shadow-md select-none touch-none';
+        } else if (isReachWaitingPush) {
+          spinBtn.textContent = 'PUSH';
+          spinBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-rose-600 via-red-500 to-amber-400 text-white ring-2 ring-amber-200 animate-pulse active:scale-95 transition-all cursor-pointer shadow-md select-none touch-none';
+        } else if (isAutoSpinActive) {
+          spinBtn.textContent = '🔥 オートON中（長押しでOFF）';
           spinBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-rose-500 to-amber-500 text-white hover:from-rose-400 hover:to-amber-400 active:scale-95 transition-all cursor-pointer shadow-sm select-none touch-none';
         } else {
-          spinBtn.textContent = `PUSH（${cost}枚・長押しオートON）`;
+          spinBtn.textContent = `回す（${cost}枚・長押しオートON）`;
           spinBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950 hover:from-amber-300 hover:to-yellow-400 active:scale-95 transition-all cursor-pointer shadow-sm select-none touch-none';
         }
       }
@@ -3014,6 +3082,12 @@
       showToast('🪙 メダルを +50枚 補充しました！');
     });
 
+    function getAdjacentReachMissNumber(reachNum) {
+      // リーチ図柄の1つ前（-1）または1つ後（+1）を1〜9循環で返す
+      const offset = Math.random() < 0.5 ? -1 : 1;
+      return ((reachNum - 1 + offset + 9) % 9) + 1;
+    }
+
     function executeSingleSlotSpin() {
       if (isSlotSpinning) return;
       const currentMode = slotState.mode;
@@ -3026,6 +3100,10 @@
       }
 
       isSlotSpinning = true;
+      isReachWaitingPush = false;
+      isRespinWaitingPush = false;
+      pendingReachResolve = null;
+      pendingRespinResolve = null;
       slotState.medals -= cost;
       slotState.totalSpins += 1;
       slotState.spinsSinceHit += 1;
@@ -3036,94 +3114,231 @@
         document.getElementById('slot-reel-1'),
         document.getElementById('slot-reel-2')
       ];
-      // オートON中はテンポよく回転・停止
-      const speedScale = isAutoSpinActive ? 0.52 : 1.0;
+
+      // モード別大当り確率
+      const hitDenominator = currentMode === 'kakuhen' ? 48.4 : currentMode === 'jitan' ? 64.8 : 158.4;
+      const isBigHit = Math.random() < 1 / hitDenominator;
+      const isTokuzuHit = isBigHit && Math.random() < 0.25;
+      const isZukaraHit = isBigHit && !isTokuzuHit;
+      // ハズレ時でも約16%で左右テンパイ（図柄リーチ演出）発生
+      const isZukaraReach = isZukaraHit || (!isBigHit && Math.random() < 0.16);
+
+      let finalNums = [1, 2, 3];
+      let hitType = null; // 'zukara' | 'tokuzu' | null
+
+      if (isZukaraHit) {
+        const hitNum = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
+        finalNums = [hitNum, hitNum, hitNum];
+        hitType = 'zukara';
+      } else if (isTokuzuHit) {
+        const baseSet = Math.random() < 0.5 ? [1, 3, 5] : [3, 7, 9];
+        finalNums = baseSet.sort(() => Math.random() - 0.5);
+        hitType = 'tokuzu';
+      } else if (isZukaraReach) {
+        // 図柄リーチハズレ：左右同数字、中央は1つ前(-1)または1つ後(+1)
+        const reachNum = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
+        const missCenter = getAdjacentReachMissNumber(reachNum);
+        finalNums = [reachNum, missCenter, reachNum];
+      } else {
+        // 通常ハズレ（左右非同一かつ特図非成立）
+        let n0 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
+        let n2 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
+        if (n2 === n0) n2 = (n0 % 9) + 1;
+        let n1 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
+        while (isTokuzuMatch([n0, n1, n2])) {
+          n1 = (n1 % 9) + 1;
+        }
+        finalNums = [n0, n1, n2];
+      }
 
       const intervals = reelEls.map((el, idx) => {
         el.classList.add('scale-105');
         return setInterval(() => {
-          const randNum = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
-          styleSlotReelElement(el, randNum, currentMode);
-        }, Math.round((55 + idx * 15) * speedScale));
+          const rnd = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
+          styleSlotReelElement(el, rnd, currentMode);
+        }, 70 + idx * 15);
       });
 
-      [Math.round(450 * speedScale), Math.round(720 * speedScale), Math.round(980 * speedScale)].forEach((stopDelay, idx) => {
+      function completeZukaraBigHit(hitNum, modeAtSpin, wasPromotedFromBlue = false) {
+        const tier = getSymbolColorTier(hitNum, modeAtSpin);
+        let winMedals = 0;
+        if (modeAtSpin === 'kakuhen') {
+          winMedals = tier === 'gold' ? 60 : tier === 'blue' ? 30 : 45;
+        } else {
+          winMedals = tier === 'gold' ? 20 : tier === 'blue' ? 5 : 10;
+        }
+        const tierLabel = tier === 'gold' ? '金図柄' : tier === 'blue' ? '青図柄' : '赤図柄';
+        slotState.medals += winMedals;
+        slotState.mode = 'kakuhen';
+        slotState.remaining = 100;
+
+        isRespinWaitingPush = false;
+        pendingRespinResolve = null;
+        isSlotSpinning = false;
+
+        if (wasPromotedFromBlue) {
+          showToast(`🎊 再抽選昇格成功！！${tierLabel} ${hitNum}揃い！+${winMedals}枚＆確変中100回！`);
+        } else {
+          showToast(`🎉 ${tierLabel} ${hitNum}揃い大当り！+${winMedals}枚＆確変中100回！`);
+        }
+
+        launchCrackerCelebration();
+        updateSlotUi();
+
+        if (isAutoSpinActive) {
+          autoSpinTimer = setTimeout(() => {
+            if (isAutoSpinActive) executeSingleSlotSpin();
+          }, 1000);
+        }
+      }
+
+      function startBlueRespinChallenge(blueNum, modeAtSpin) {
+        // 青図柄当選後、まず3リール揃った状態で2秒間ピタッと停止して見せる
+        reelEls.forEach((el) => {
+          el.classList.remove('scale-105');
+          styleSlotReelElement(el, blueNum, modeAtSpin);
+        });
+        showToast(`🔵 青図柄「${blueNum}」当選！`);
+
         setTimeout(() => {
-          clearInterval(intervals[idx]);
-          styleSlotReelElement(reelEls[idx], finalNums[idx], currentMode);
-          reelEls[idx].classList.remove('scale-105');
+          const redPool = SMASLOT_NUMBERS.filter((n) => getSymbolColorTier(n, modeAtSpin) === 'red');
+          const respinChoices = [blueNum, ...redPool];
 
-          if (idx === 2) {
-            isSlotSpinning = false;
+          // 2秒停止後に再抽選回転へ移行し、ボタンは「PUSH」のみ表示
+          const respinIntervals = reelEls.map((el, idx) => {
+            el.classList.add('scale-105');
+            return setInterval(() => {
+              const pick = respinChoices[Math.floor(Math.random() * respinChoices.length)];
+              styleSlotReelElement(el, pick, modeAtSpin);
+            }, 45 + idx * 10);
+          });
 
-            if (hitType) {
-              slotState.hitCount += 1;
-              slotState.spinsSinceHit = 0;
-              let winMedals = 0;
+          isRespinWaitingPush = true;
+          updateSlotUi();
 
-              if (hitType === 'zukara') {
-                const hitNum = finalNums[0];
-                const tier = getSymbolColorTier(hitNum, currentMode);
-                if (currentMode === 'kakuhen') {
-                  winMedals = tier === 'gold' ? 60 : tier === 'blue' ? 30 : 45;
-                } else {
-                  winMedals = tier === 'gold' ? 20 : tier === 'blue' ? 5 : 10;
-                }
-                const tierLabel = tier === 'gold' ? '金図柄' : tier === 'blue' ? '青図柄' : '赤図柄';
-                slotState.medals += winMedals;
-                slotState.mode = 'kakuhen';
-                slotState.remaining = 100;
-                showToast(`🎊 ${tierLabel} ${hitNum}揃い大当り！+${winMedals}枚＆確変中100回！`);
-              } else {
-                winMedals = currentMode === 'kakuhen' ? 45 : 3;
-                slotState.medals += winMedals;
-                if (currentMode === 'kakuhen') {
-                  slotState.remaining = 100;
-                }
-                showToast(`⚡ 特図大当り（${finalNums.join('・')}）！+${winMedals}枚獲得！`);
-              }
+          pendingRespinResolve = () => {
+            respinIntervals.forEach((iv) => clearInterval(iv));
+            reelEls.forEach((el) => el.classList.remove('scale-105'));
 
-              launchConfetti(80);
-              updateSlotUi();
-            } else {
-              if (slotState.mode === 'kakuhen') {
-                slotState.remaining -= 1;
-                if (slotState.remaining <= 0) {
-                  slotState.mode = 'jitan';
-                  slotState.remaining = 50;
-                  showToast('確変中100回終了 → ❄️ 時短中50回へ突入！');
-                }
-              } else if (slotState.mode === 'jitan') {
-                slotState.remaining -= 1;
-                if (slotState.remaining <= 0) {
-                  slotState.mode = 'normal';
-                  slotState.remaining = 0;
-                  showToast('時短中50回終了 → 通常モードへ');
-                }
-              }
+            // 約45%の確率で赤図柄へ昇格、非昇格でも必ず同じ図柄を3つ揃えて置く
+            const isPromoted = redPool.length > 0 && Math.random() < 0.45;
+            const finalHitNum = isPromoted
+              ? redPool[Math.floor(Math.random() * redPool.length)]
+              : blueNum;
 
-              finalNums.forEach((n, i) => {
-                styleSlotReelElement(reelEls[i], n, slotState.mode);
-              });
-              updateSlotUi();
+            reelEls.forEach((el) => styleSlotReelElement(el, finalHitNum, modeAtSpin));
+            completeZukaraBigHit(finalHitNum, modeAtSpin, isPromoted);
+          };
+        }, 2000);
+      }
+
+      function finalizeCenterReelAndJudge() {
+        clearInterval(intervals[1]);
+        styleSlotReelElement(reelEls[1], finalNums[1], currentMode);
+        reelEls[1].classList.remove('scale-105');
+
+        isReachWaitingPush = false;
+        pendingReachResolve = null;
+
+        if (hitType) {
+          slotState.hitCount += 1;
+          slotState.spinsSinceHit = 0;
+
+          if (hitType === 'zukara') {
+            const hitNum = finalNums[0];
+            const tier = getSymbolColorTier(hitNum, currentMode);
+            if (tier === 'blue') {
+              // 青図柄当選時は再抽選モードへ突入！
+              startBlueRespinChallenge(hitNum, currentMode);
+              return;
             }
-
-            // オートON状態なら離していても自動で次の回転を開始
-            if (isAutoSpinActive) {
-              autoSpinTimer = setTimeout(() => {
-                if (isAutoSpinActive) executeSingleSlotSpin();
-              }, 110);
+            completeZukaraBigHit(hitNum, currentMode, false);
+            return;
+          } else {
+            isSlotSpinning = false;
+            const winMedals = currentMode === 'kakuhen' ? 45 : 3;
+            slotState.medals += winMedals;
+            if (currentMode === 'kakuhen') {
+              slotState.remaining = 100;
+            }
+            showToast(`🎉 特図大当り（${finalNums.join('・')}）！+${winMedals}枚獲得！`);
+            launchCrackerCelebration();
+            updateSlotUi();
+          }
+        } else {
+          isSlotSpinning = false;
+          if (slotState.mode === 'kakuhen') {
+            slotState.remaining -= 1;
+            if (slotState.remaining <= 0) {
+              slotState.mode = 'jitan';
+              slotState.remaining = 50;
+              showToast('確変中100回終了 → ❄️ 時短中50回へ突入！');
+            }
+          } else if (slotState.mode === 'jitan') {
+            slotState.remaining -= 1;
+            if (slotState.remaining <= 0) {
+              slotState.mode = 'normal';
+              slotState.remaining = 0;
+              showToast('時短中50回終了 → 通常モードへ');
             }
           }
-        }, stopDelay);
-      });
+
+          finalNums.forEach((n, i) => {
+            styleSlotReelElement(reelEls[i], n, slotState.mode);
+          });
+          updateSlotUi();
+        }
+
+        // オートON状態なら1回転終了後に1秒（1000ms）待機して再スタート
+        if (isAutoSpinActive) {
+          autoSpinTimer = setTimeout(() => {
+            if (isAutoSpinActive) executeSingleSlotSpin();
+          }, 1000);
+        }
+      }
+
+      // 1番目：左リール（idx = 0）停止
+      setTimeout(() => {
+        clearInterval(intervals[0]);
+        styleSlotReelElement(reelEls[0], finalNums[0], currentMode);
+        reelEls[0].classList.remove('scale-105');
+      }, 420);
+
+      // 2番目：右リール（idx = 2）停止 → 図柄リーチ判定（特図はPUSHなし）
+      setTimeout(() => {
+        clearInterval(intervals[2]);
+        styleSlotReelElement(reelEls[2], finalNums[2], currentMode);
+        reelEls[2].classList.remove('scale-105');
+
+        if (isZukaraReach && finalNums[0] === finalNums[2]) {
+          // 図柄リーチ成立！中央リールがリーチ図柄から1個ずつ高速回転へ切替
+          clearInterval(intervals[1]);
+          const reachNum = finalNums[0];
+          let stepNum = reachNum;
+          styleSlotReelElement(reelEls[1], stepNum, currentMode);
+
+          intervals[1] = setInterval(() => {
+            stepNum = (stepNum % 9) + 1;
+            styleSlotReelElement(reelEls[1], stepNum, currentMode);
+          }, 28);
+
+          isReachWaitingPush = true;
+          pendingReachResolve = finalizeCenterReelAndJudge;
+          updateSlotUi();
+        } else {
+          // 通常停止＆特図停止：単押し・オート共通のハズレ/特図停止演出
+          setTimeout(() => {
+            finalizeCenterReelAndJudge();
+          }, 300);
+        }
+      }, 720);
     }
 
     function startAutoSpinMode() {
       if (isAutoSpinActive) return;
       isAutoSpinActive = true;
       updateSlotUi();
-      showToast('🔥 オートON（離しても継続・もう一度長押しでOFF）');
+      showToast('🔥 オートON（1秒間隔・リーチ＆再抽選は手動PUSH）');
       if (!isSlotSpinning) {
         executeSingleSlotSpin();
       }
@@ -3147,6 +3362,21 @@
       e.preventDefault();
       didLongPressTrigger = false;
       clearTimeout(pushHoldTimeout);
+
+      // 再抽選PUSH待機状態なら即座に昇格判定！
+      if (isRespinWaitingPush && typeof pendingRespinResolve === 'function') {
+        clearTimeout(autoSpinTimer);
+        pendingRespinResolve();
+        return;
+      }
+
+      // リーチ中のPUSH待機状態なら即座に当落決定！
+      if (isReachWaitingPush && typeof pendingReachResolve === 'function') {
+        clearTimeout(autoSpinTimer);
+        pendingReachResolve();
+        return;
+      }
+
       pushHoldTimeout = setTimeout(() => {
         didLongPressTrigger = true;
         if (isAutoSpinActive) {
@@ -3161,7 +3391,7 @@
       pushSlotBtn.addEventListener(evName, () => {
         clearTimeout(pushHoldTimeout);
         if (!didLongPressTrigger && evName === 'pointerup') {
-          if (!isAutoSpinActive && !isSlotSpinning) {
+          if (!isAutoSpinActive && !isSlotSpinning && !isReachWaitingPush && !isRespinWaitingPush) {
             executeSingleSlotSpin();
           }
         }
