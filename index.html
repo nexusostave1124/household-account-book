@@ -1,9 +1,10 @@
+```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>予算連動型・自動記入家計簿</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>予算連動・生活管理手帳</title>
   <!-- Google Fonts: しっぽり明朝 (Shippori Mincho) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,6 +23,7 @@
       color: #1c1917;
       font-feature-settings: "palt";
       -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
     }
     input[type="range"] {
       -webkit-appearance: none;
@@ -30,30 +32,31 @@
       border-radius: 999px;
       background: #e7e5e4;
       outline: none;
+      touch-action: pan-y;
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       background: #292524;
       cursor: pointer;
       border: 2px solid #ffffff;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
       transition: transform 0.12s ease;
     }
     input[type="range"]::-webkit-slider-thumb:hover {
       transform: scale(1.12);
     }
     input[type="range"]::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       background: #292524;
       cursor: pointer;
       border: 2px solid #ffffff;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
     }
     input[type="number"]::-webkit-inner-spin-button,
     input[type="number"]::-webkit-outer-spin-button {
@@ -178,7 +181,7 @@
       box-shadow: 0 0 14px rgba(245, 158, 11, 0.34);
       border-color: rgba(252, 211, 77, 0.95);
     }
-    /* スマスロット図柄枠（元の落ち着いた枠色＋確変薄赤・時短薄青＋枠いっぱいに特大図柄） */
+    /* スマスロット図柄枠（確変薄赤・時短薄青＋枠いっぱいに特大図柄） */
     .smaslot-reel-cell {
       background-color: #faf8f5 !important;
       border: 2px solid #d6d3d1 !important;
@@ -230,6 +233,40 @@
     }
     .slot-btn-flash {
       animation: btnFastFlash 0.35s ease-in-out infinite;
+    }
+    /* アプリ全体カラーテーマ（6色） */
+    body.app-theme-black {
+      background-color: #18181b;
+    }
+    body.app-theme-black header {
+      background-color: rgba(24, 24, 27, 0.92);
+      border-color: #3f3f46;
+    }
+    body.app-theme-black #current-app-title {
+      color: #fafafa;
+    }
+    body.app-theme-black section {
+      background-color: rgba(39, 39, 42, 0.95) !important;
+      border-color: #3f3f46 !important;
+      color: #f4f4f5;
+    }
+    body.app-theme-black h2,
+    body.app-theme-black h3,
+    body.app-theme-black label,
+    body.app-theme-black .text-stone-900,
+    body.app-theme-black .text-stone-800 {
+      color: #f4f4f5 !important;
+    }
+    body.app-theme-black .text-stone-600,
+    body.app-theme-black .text-stone-500 {
+      color: #a1a1aa !important;
+    }
+    body.app-theme-black .bg-stone-50,
+    body.app-theme-black .bg-stone-50\/90,
+    body.app-theme-black .bg-stone-50\/70,
+    body.app-theme-black .bg-stone-100 {
+      background-color: #27272a !important;
+      border-color: #3f3f46 !important;
     }
     body.app-theme-black input,
     body.app-theme-black select,
@@ -289,7 +326,7 @@
     <div id="bg-slide-overlay" class="absolute inset-0 bg-[#faf8f5]/45"></div>
   </div>
 
-  <!-- トップヘッダー（左アイコンでアプリ選択 ／ 右上に時計と︙） -->
+  <!-- トップヘッダー（左アイコンでアプリ選択 ／ 右上にUndo/Redo・スロット・時計・︙） -->
   <header class="sticky top-0 z-30 bg-[#faf8f5]/90 backdrop-blur-md border-b border-stone-200/80 relative">
     <div class="max-w-4xl mx-auto px-4 py-3">
       <div class="flex items-center justify-between gap-2">
@@ -395,12 +432,12 @@
             <span class="text-base sm:text-lg font-extrabold leading-none">↻</span>
           </button>
 
-          <!-- お楽しみ（スロット＆おみくじ＆貯蓄ランク）ボタン 🎰 -->
+          <!-- お楽しみ（スマスロット＆排出ダーツ＆おみくじ）ボタン 🎰 -->
           <button
             id="open-fun-modal-btn"
             type="button"
             aria-label="スロット・お楽しみ"
-            title="スロット・おみくじ＆貯蓄ランク"
+            title="スマスロット・排出ダーツ＆おみくじ"
             class="inline-flex items-center justify-center w-8 h-9 sm:w-9 sm:h-10 rounded-xl bg-amber-50 border border-amber-300/90 text-amber-800 hover:bg-amber-100 active:scale-95 transition-all cursor-pointer shadow-2xs"
           >
             <span class="text-sm sm:text-base leading-none">🎰</span>
@@ -698,7 +735,7 @@
   <!-- ===================================================================== -->
   <main id="view-ledger" class="relative z-10 max-w-4xl mx-auto px-4 pt-5 space-y-5 hidden">
 
-    <!-- 対象月セレクター＆固定費一括自動記入バー（一番上に配置） -->
+    <!-- 対象月セレクター＆固定費一括自動記入バー -->
     <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <label for="ledger-month-picker" class="text-xs font-bold text-stone-600">対象月：</label>
@@ -796,7 +833,7 @@
           </div>
         </div>
 
-        <!-- レシートAI解析プレビュー・確認エリア（画像選択時のみ表示） -->
+        <!-- レシートAI解析プレビュー・確認エリア -->
         <div id="receipt-ai-panel" class="hidden rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-3 animate-fade-in">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-3">
@@ -925,7 +962,7 @@
       </div>
     </section>
 
-    <!-- 今月のリアル実績サマリーカード（統合カードの下に配置） -->
+    <!-- 今月のリアル実績サマリーカード -->
     <section class="bg-white/95 rounded-2xl border border-stone-200/90 p-5 sm:p-6 shadow-xs">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-stone-100">
         <div>
@@ -1786,7 +1823,7 @@
     </div>
   </div>
 
-  <!-- モーダル4: 汎用確認ダイアログ（リセット選択・コピー選択など） -->
+  <!-- モーダル4: 汎用確認ダイアログ -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-stone-100 pb-2.5">
@@ -1868,7 +1905,7 @@
     </div>
   </div>
 
-  <!-- モーダル7: お楽しみモーダル（スマスロット ／ 🪙排出ダーツ ／ おみくじ） -->
+  <!-- モーダル7: お楽しみモーダル（スマスロット ／ 🪙全排出ダーツ ／ おみくじ） -->
   <div id="fun-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl border border-stone-200 max-w-lg w-full p-4 sm:p-5 shadow-xl space-y-3.5 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-stone-100 pb-2.5">
@@ -1903,12 +1940,12 @@
         </button>
       </div>
 
-      <!-- パネル1: スマスロット本体（拡張リール＆PUSH長押しオートトグル対応） -->
+      <!-- パネル1: スマスロット本体 -->
       <div id="fun-panel-slot" class="rounded-2xl border-4 border-amber-400/90 bg-gradient-to-b from-stone-900 via-stone-800 to-stone-900 p-4 text-center space-y-3 shadow-md transition-all duration-200">
         <div class="flex items-center justify-between gap-1 text-[11px] font-bold px-0.5">
           <span class="text-amber-300 tracking-wide">✨ スマスロット ✨</span>
           <span id="slot-mode-badge" class="px-2 py-0.5 rounded-full bg-stone-700 border border-stone-500 text-stone-100 tabular-nums">
-            通常（1/158.4）
+            通常（1/154.7）
           </span>
           <span id="slot-points-badge" class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-200 tabular-nums">
             🪙 100枚
@@ -1922,7 +1959,7 @@
           <span id="slot-hit-count-label">大当り：0回</span>
         </div>
 
-        <!-- 特大3リール表示枠（枠いっぱいに図柄を大きく表示） -->
+        <!-- 特大3リール表示枠（確変中は薄赤・時短中は薄青） -->
         <div class="grid grid-cols-3 gap-2.5 bg-stone-950 p-3 rounded-2xl border border-amber-500/40 shadow-inner">
           <div id="slot-reel-0" class="smaslot-reel-cell h-32 sm:h-40 rounded-2xl flex items-center justify-center text-7xl sm:text-8xl font-extrabold text-amber-500 select-none transition-transform tabular-nums overflow-hidden">
             7
@@ -1935,7 +1972,7 @@
           </div>
         </div>
 
-        <!-- 操作エリア：独立した「回すボタン」「専用PUSHボタン」「補充ボタン」 -->
+        <!-- 操作エリア：独立した「回すボタン」「専用ボタン（●）」「補充ボタン」 -->
         <div class="flex items-center gap-2">
           <button
             id="spin-slot-btn"
@@ -1948,9 +1985,10 @@
             id="slot-action-push-btn"
             type="button"
             disabled
-            class="w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-stone-800 border-2 border-stone-600 text-stone-500 transition-all select-none touch-none disabled:opacity-45 disabled:pointer-events-none"
+            aria-label="決定"
+            class="w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-stone-800 border-2 border-stone-600 text-stone-500 transition-all select-none touch-none disabled:opacity-45 disabled:pointer-events-none"
           >
-            PUSH
+            ●
           </button>
           <button
             id="slot-bonus-btn"
@@ -1961,9 +1999,6 @@
             ＋50枚
           </button>
         </div>
-
-        <!-- リーチ予告・当落チャンス表示バー（通常時は非表示・リーチ時のみ出現） -->
-        <div id="slot-reach-cue-bar" class="hidden flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-extrabold py-1.5 px-2.5 rounded-xl bg-stone-950/90 border border-stone-700 text-amber-200 tabular-nums"></div>
 
         <!-- 全メダル排出してダーツへ移動ボタン -->
         <button
@@ -1977,8 +2012,8 @@
         <!-- スペック・配当表 -->
         <div class="text-left text-[10px] text-stone-300 bg-stone-950/70 rounded-xl p-2.5 border border-stone-700/70 space-y-1 leading-relaxed">
           <div class="font-bold text-amber-300">【スマスロット スペック＆配当】</div>
-          <div>・確率：通常 1/158.4 → 時短50回 1/64.8 → 確変中100回 1/48.4</div>
-          <div>・特図大当り：出目が 1・3・5 または 3・7・9（順不同）</div>
+          <div>・確率：通常 1/154.7 → 確変100回（1/50.8・継続率78.9%）→ 時短50回（1/65.7・引き戻し48.7%）</div>
+          <div>・確変突入率100.0% ／ 特図大当り：出目が 1・3・5 または 3・7・9（順不同）</div>
           <div>・通常/時短（3枚/時短1枚）：特図+3 / 青+5 / 赤+10 / 金+20</div>
           <div>・確変中（1回転1枚）：青+30 / 赤・特図+45 / 金+60</div>
         </div>
@@ -2000,29 +2035,19 @@
         <!-- ダーツボード描画エリア -->
         <div class="relative mx-auto w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center select-none">
           <svg id="darts-board-svg" viewBox="0 0 240 240" class="w-full h-full drop-shadow-lg">
-            <!-- 外枠 (-3枚) -->
             <circle cx="120" cy="120" r="114" fill="#18181b" stroke="#f43f5e" stroke-width="4" />
-            <!-- 第5リング (0枚) -->
             <circle cx="120" cy="120" r="98" fill="#15803d" stroke="#ffffff" stroke-width="2" />
-            <!-- 第4リング (+7枚) -->
             <circle cx="120" cy="120" r="80" fill="#faf8f5" stroke="#1c1917" stroke-width="2" />
-            <!-- 第3リング (+14枚) -->
             <circle cx="120" cy="120" r="62" fill="#dc2626" stroke="#ffffff" stroke-width="2" />
-            <!-- 第2リング (+21枚) -->
             <circle cx="120" cy="120" r="44" fill="#1c1917" stroke="#ffffff" stroke-width="2" />
-            <!-- 第1リング (+28枚) -->
             <circle cx="120" cy="120" r="26" fill="#16a34a" stroke="#ffffff" stroke-width="2" />
-            <!-- 中央 BULL (+35枚) -->
             <circle cx="120" cy="120" r="11" fill="#ef4444" stroke="#fde047" stroke-width="2" />
-            <!-- 十字ガイド線 -->
             <line x1="120" y1="6" x2="120" y2="234" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
             <line x1="6" y1="120" x2="234" y2="120" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
-            <!-- 動く照準サイト -->
             <g id="darts-crosshair" transform="translate(120, 120)">
               <circle cx="0" cy="0" r="11" fill="none" stroke="#38bdf8" stroke-width="2.5" />
               <circle cx="0" cy="0" r="3" fill="#fde047" />
             </g>
-            <!-- 刺さったダーツピン群 -->
             <g id="darts-pins-layer"></g>
           </svg>
         </div>
@@ -2128,24 +2153,17 @@
 
     function getCurrentYearMonth() {
       const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      return `${y}-${m}`;
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     }
 
     function getTodayDateString() {
       const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
     function getCurrentTimeString() {
       const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      return `${hh}:${mm}`;
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     }
 
     function getDefaultPlannerState() {
@@ -2248,7 +2266,7 @@
 
     function getDefaultState() {
       const planner = getDefaultPlannerState();
-      const todayJsDay = new Date().getDay(); // 0=日..6=土
+      const todayJsDay = new Date().getDay();
       const weekdayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
       return {
         activeTab: 'planner',
@@ -2616,9 +2634,6 @@
       }
     }
 
-    // =========================================================================
-    // 楽しい要素（紙吹雪・今日のおみくじ）
-    // =========================================================================
     function launchConfetti(count = 65) {
       const colors = ['#f59e0b', '#10b981', '#3b82f6', '#f43f5e', '#8b5cf6', '#eab308', '#ec4899', '#06b6d4'];
       for (let i = 0; i < count; i++) {
@@ -2667,7 +2682,6 @@
         });
       }
 
-      // 3秒間にわたり連続でクラッカー祝砲＋紙吹雪を打ち上げる
       fireBurst(34);
       launchConfetti(70);
       const burstInterval = setInterval(() => {
@@ -2725,9 +2739,7 @@
 
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {
-          // ignore
-        }
+        } catch (e) {}
         updateUndoButtonUi();
         showToast(toastMsg);
       } catch (err) {
@@ -2769,7 +2781,7 @@
     document.getElementById('redo-btn').addEventListener('click', performRedo);
 
     // =========================================================================
-    // 楽しい要素（今日のおみくじ）
+    // おみくじ・楽しい要素
     // =========================================================================
     const OMIKUJI_LIST = [
       { luck: '🌟 超大吉（黄金の貯蓄運）', advice: '無駄遣いゼロの最高の一日！浮いた小銭を貯蓄枠へ回すとさらに運気アップ。', lucky: 'ラッキー行動：コンビニに寄らずマイボトル活用' },
@@ -2781,7 +2793,6 @@
 
     function updateStreakAndFunUi() {
       const today = getTodayDateString();
-      // 当日引いたおみくじがあれば復元表示
       try {
         const savedOmikuji = JSON.parse(localStorage.getItem('budget_life_omikuji_v1') || 'null');
         if (savedOmikuji && savedOmikuji.date === today && OMIKUJI_LIST[savedOmikuji.index]) {
@@ -2792,9 +2803,7 @@
           tagEl.textContent = item.lucky;
           tagEl.classList.remove('hidden');
         }
-      } catch (e) {
-        // ignore
-      }
+      } catch (e) {}
     }
 
     const funModal = document.getElementById('fun-modal');
@@ -2858,9 +2867,7 @@
       tagEl.classList.remove('hidden');
       try {
         localStorage.setItem('budget_life_omikuji_v1', JSON.stringify({ date: getTodayDateString(), index: idx }));
-      } catch (e) {
-        // ignore
-      }
+      } catch (e) {}
       launchConfetti();
     });
 
@@ -2870,14 +2877,14 @@
     });
 
     // =========================================================================
-    // スマスロット機能（1〜9図柄・通常/時短50/確変100・特図大当り搭載）
+    // スマスロット機能（確変100回・1/50.8・継続率78.9% / 時短50回・1/65.7・引き戻し48.7% / 通常1/154.7）
     // =========================================================================
     const SMASLOT_STATE_KEY = 'budget_life_smaslot_v1';
     const SMASLOT_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
     let slotState = {
       medals: 100,
-      mode: 'normal', // 'normal' | 'kakuhen' | 'jitan'
+      mode: 'normal',
       remaining: 0,
       totalSpins: 0,
       spinsSinceHit: 0,
@@ -2888,7 +2895,7 @@
     let isRespinWaitingPush = false;
     let pendingReachResolve = null;
     let pendingRespinResolve = null;
-    let currentReachCue = null; // { frameGlow, btnAction, btnStyle, mashCount, mashTarget, holdTimer }
+    let currentReachCue = null;
     let isAutoSpinActive = false;
     let autoSpinTimer = null;
     let pushHoldTimeout = null;
@@ -2906,16 +2913,12 @@
         slotState.spinsSinceHit = Math.max(0, Math.round(Number(savedSlot.spinsSinceHit) || 0));
         slotState.hitCount = Math.max(0, Math.round(Number(savedSlot.hitCount) || 0));
       }
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
 
     function saveSlotState() {
       try {
         localStorage.setItem(SMASLOT_STATE_KEY, JSON.stringify(slotState));
-      } catch (e) {
-        // ignore
-      }
+      } catch (e) {}
     }
 
     function spawnAmbientParticle(type) {
@@ -2930,7 +2933,6 @@
         el.style.borderRadius = '2px';
         el.style.animationDuration = `${5.4 + Math.random() * 2.2}s`;
       } else {
-        // jitan: 雪の結晶・白い雪玉
         const size = 6 + Math.random() * 7;
         el.style.width = `${size}px`;
         el.style.height = `${size}px`;
@@ -2984,17 +2986,16 @@
       if (mode === 'kakuhen') {
         if (num === 3 || num === 7) return 'gold';
         if (num === 2 || num === 6) return 'blue';
-        return 'red'; // 1, 4, 5, 8, 9
+        return 'red';
       }
       if (mode === 'jitan') {
         if (num === 7) return 'gold';
         if (num === 2 || num === 6 || num === 8) return 'blue';
-        return 'red'; // 1, 3, 4, 5, 9
+        return 'red';
       }
-      // normal
       if (num === 7) return 'gold';
       if (num === 2 || num === 4 || num === 6 || num === 8) return 'blue';
-      return 'red'; // 1, 3, 5, 9
+      return 'red';
     }
 
     function styleSlotReelElement(el, num, mode) {
@@ -3038,36 +3039,31 @@
     }
 
     function rollReachCueByOutcome(isHit, isSevenReach) {
-      // 7テンパイは当たり濃厚なので常に激アツ・濃厚演出
       if (isSevenReach) {
         return {
           frameGlow: 'rainbow',
-          frameLabel: '🌈 虹枠発光（100.0%）',
           btnAction: 'push',
-          btnActionLabel: 'PUSH',
           btnStyle: 'deka',
-          btnStyleLabel: '💥 ボタンデカ（100.0%）',
           mashCount: 0,
           mashTarget: 1
         };
       }
 
-      // 1. スロット全体枠の発光抽選（青:36.4% / 緑:51.8% / 赤:79.8% / 金:95.3% / 虹:100.0%）
       const frameCandidates = isHit
         ? [
-            { key: 'none', weight: 12, label: '' },
-            { key: 'blue', weight: 18, label: '🔵 青枠発光（36.4%）' },
-            { key: 'green', weight: 22, label: '🟢 緑枠発光（51.8%）' },
-            { key: 'red', weight: 25, label: '🔴 赤枠発光（79.8%）' },
-            { key: 'gold', weight: 15, label: '🟡 金枠発光（95.3%）' },
-            { key: 'rainbow', weight: 8, label: '🌈 虹枠発光（100.0%）' }
+            { key: 'none', weight: 12 },
+            { key: 'blue', weight: 18 },
+            { key: 'green', weight: 22 },
+            { key: 'red', weight: 25 },
+            { key: 'gold', weight: 15 },
+            { key: 'rainbow', weight: 8 }
           ]
         : [
-            { key: 'none', weight: 52, label: '' },
-            { key: 'blue', weight: 26, label: '🔵 青枠発光（36.4%）' },
-            { key: 'green', weight: 16, label: '🟢 緑枠発光（51.8%）' },
-            { key: 'red', weight: 5, label: '🔴 赤枠発光（79.8%）' },
-            { key: 'gold', weight: 1, label: '🟡 金枠発光（95.3%）' }
+            { key: 'none', weight: 52 },
+            { key: 'blue', weight: 26 },
+            { key: 'green', weight: 16 },
+            { key: 'red', weight: 5 },
+            { key: 'gold', weight: 1 }
           ];
 
       function pickWeighted(list) {
@@ -3082,46 +3078,41 @@
 
       const chosenFrame = pickWeighted(frameCandidates);
 
-      // 2. ボタン仕様抽選（PUSH:25.6% / 連打！:56.2% / 長押し！:79.4%）
       const actionCandidates = isHit
         ? [
-            { key: 'push', weight: 32, label: 'PUSH' },
-            { key: 'mash', weight: 36, label: '連打！' },
-            { key: 'hold', weight: 32, label: '長押し！' }
+            { key: 'push', weight: 32 },
+            { key: 'mash', weight: 36 },
+            { key: 'hold', weight: 32 }
           ]
         : [
-            { key: 'push', weight: 64, label: 'PUSH' },
-            { key: 'mash', weight: 26, label: '連打！' },
-            { key: 'hold', weight: 10, label: '長押し！' }
+            { key: 'push', weight: 64 },
+            { key: 'mash', weight: 26 },
+            { key: 'hold', weight: 10 }
           ];
       const chosenAction = pickWeighted(actionCandidates);
 
-      // 3. ボタン色・サイズ抽選（デフォルト:48.3% / 赤:58.6% / 赤+点滅:76.8% / 金:84.6% / 金+点滅:96.3% / ボタンデカ:100.0%）
       const styleCandidates = isHit
         ? [
-            { key: 'default', weight: 16, label: '' },
-            { key: 'red', weight: 20, label: '🔴 赤ボタン（58.6%）' },
-            { key: 'red_flash', weight: 22, label: '🔴⚡ 赤+点滅（76.8%）' },
-            { key: 'gold', weight: 18, label: '🟡 金ボタン（84.6%）' },
-            { key: 'gold_flash', weight: 14, label: '🟡⚡ 金+点滅（96.3%）' },
-            { key: 'deka', weight: 10, label: '💥 ボタンデカ（100.0%）' }
+            { key: 'default', weight: 16 },
+            { key: 'red', weight: 20 },
+            { key: 'red_flash', weight: 22 },
+            { key: 'gold', weight: 18 },
+            { key: 'gold_flash', weight: 14 },
+            { key: 'deka', weight: 10 }
           ]
         : [
-            { key: 'default', weight: 56, label: '' },
-            { key: 'red', weight: 24, label: '🔴 赤ボタン（58.6%）' },
-            { key: 'red_flash', weight: 11, label: '🔴⚡ 赤+点滅（76.8%）' },
-            { key: 'gold', weight: 7, label: '🟡 金ボタン（84.6%）' },
-            { key: 'gold_flash', weight: 2, label: '🟡⚡ 金+点滅（96.3%）' }
+            { key: 'default', weight: 56 },
+            { key: 'red', weight: 24 },
+            { key: 'red_flash', weight: 11 },
+            { key: 'gold', weight: 7 },
+            { key: 'gold_flash', weight: 2 }
           ];
       const chosenStyle = pickWeighted(styleCandidates);
 
       return {
         frameGlow: chosenFrame.key,
-        frameLabel: chosenFrame.label,
         btnAction: chosenAction.key,
-        btnActionLabel: chosenAction.label,
         btnStyle: chosenStyle.key,
-        btnStyleLabel: chosenStyle.label,
         mashCount: 0,
         mashTarget: 5
       };
@@ -3153,13 +3144,13 @@
 
       if (modeBadge) {
         if (slotState.mode === 'kakuhen') {
-          modeBadge.textContent = '🔥 確変中（1/48.4）';
+          modeBadge.textContent = '🔥 確変中（1/50.8）';
           modeBadge.className = 'px-2 py-0.5 rounded-full bg-rose-600 border border-amber-300 text-white tabular-nums';
         } else if (slotState.mode === 'jitan') {
-          modeBadge.textContent = '❄️ 時短中（1/64.8）';
+          modeBadge.textContent = '❄️ 時短中（1/65.7）';
           modeBadge.className = 'px-2 py-0.5 rounded-full bg-blue-600 border border-blue-300 text-white tabular-nums';
         } else {
-          modeBadge.textContent = '通常（1/158.4）';
+          modeBadge.textContent = '通常（1/154.7）';
           modeBadge.className = 'px-2 py-0.5 rounded-full bg-stone-700 border border-stone-500 text-stone-100 tabular-nums';
         }
       }
@@ -3177,7 +3168,6 @@
         }
       }
 
-      // 1. 「回すボタン」（スロット回転＆オートON/OFF専用）
       if (spinBtn) {
         const isWaitingPush = isReachWaitingPush || isRespinWaitingPush;
         spinBtn.disabled = isWaitingPush;
@@ -3190,68 +3180,34 @@
         }
       }
 
-      // 2. 独立した「PUSHボタン」（リーチ当落決定＆青図柄再抽選専用）
-      const cueBar = document.getElementById('slot-reach-cue-bar');
       if (actionPushBtn) {
         const isPushReady = isReachWaitingPush || isRespinWaitingPush;
         actionPushBtn.disabled = !isPushReady;
+        actionPushBtn.textContent = '●';
 
         if (isRespinWaitingPush) {
           applyCabinetGlow('gold');
-          actionPushBtn.textContent = 'PUSH';
-          actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 text-white border-2 border-amber-200 ring-2 ring-amber-300/70 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
-          if (cueBar) {
-            cueBar.innerHTML = '<span>⚡ 再抽選チャンス！ボタンを押せ！</span>';
-            cueBar.classList.remove('hidden');
-          }
+          actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 text-white border-2 border-amber-200 ring-2 ring-amber-300/70 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
         } else if (isReachWaitingPush && currentReachCue) {
           applyCabinetGlow(currentReachCue.frameGlow);
 
-          // ボタンテキスト（PUSH / 連打！(残数) / 長押し！）
-          if (currentReachCue.btnAction === 'mash') {
-            const rem = Math.max(1, currentReachCue.mashTarget - currentReachCue.mashCount);
-            actionPushBtn.textContent = `連打！(${rem})`;
-          } else if (currentReachCue.btnAction === 'hold') {
-            actionPushBtn.textContent = '長押し！';
-          } else {
-            actionPushBtn.textContent = 'PUSH';
-          }
-
-          // ボタン色・サイズスタイル（デフォルト / 赤 / 赤+点滅 / 金 / 金+点滅 / ボタンデカ）
           const st = currentReachCue.btnStyle;
           if (st === 'deka') {
-            actionPushBtn.className = 'w-36 sm:w-44 py-4 px-4 rounded-2xl text-lg sm:text-xl font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-rose-500 text-stone-950 border-4 border-white ring-4 ring-amber-300 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-2xl select-none touch-none';
+            actionPushBtn.className = 'w-36 sm:w-44 py-4 px-4 rounded-2xl text-2xl sm:text-3xl font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-rose-500 text-stone-950 border-4 border-white ring-4 ring-amber-300 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-2xl select-none touch-none';
           } else if (st === 'gold_flash') {
-            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 border-2 border-white ring-2 ring-amber-300 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 border-2 border-white ring-2 ring-amber-300 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
           } else if (st === 'gold') {
-            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 border-2 border-amber-100 ring-2 ring-amber-400/70 active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 border-2 border-amber-100 ring-2 ring-amber-400/70 active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
           } else if (st === 'red_flash') {
-            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-rose-600 via-red-500 to-rose-600 text-white border-2 border-amber-200 ring-2 ring-rose-400 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-gradient-to-r from-rose-600 via-red-500 to-rose-600 text-white border-2 border-amber-200 ring-2 ring-rose-400 slot-btn-flash active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
           } else if (st === 'red') {
-            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-gradient-to-r from-rose-600 to-red-600 text-white border-2 border-rose-200 ring-2 ring-rose-400/70 active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-gradient-to-r from-rose-600 to-red-600 text-white border-2 border-rose-200 ring-2 ring-rose-400/70 active:scale-90 transition-all cursor-pointer shadow-lg select-none touch-none';
           } else {
-            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-stone-700 text-white border-2 border-stone-300 ring-2 ring-stone-400/60 active:scale-90 transition-all cursor-pointer shadow-md select-none touch-none';
-          }
-
-          if (cueBar) {
-            const actionExpectLabel =
-              currentReachCue.btnAction === 'hold'
-                ? '🔥 長押し！（79.4%）'
-                : currentReachCue.btnAction === 'mash'
-                ? '⚡ 連打！（56.2%）'
-                : 'PUSH（25.6%）';
-            const cues = [currentReachCue.frameLabel, actionExpectLabel, currentReachCue.btnStyleLabel].filter(Boolean);
-            cueBar.innerHTML = cues.map((c) => `<span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-700">${c}</span>`).join('');
-            cueBar.classList.remove('hidden');
+            actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-stone-700 text-white border-2 border-stone-300 ring-2 ring-stone-400/60 active:scale-90 transition-all cursor-pointer shadow-md select-none touch-none';
           }
         } else {
           applyCabinetGlow('none');
-          actionPushBtn.textContent = 'PUSH';
-          actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-sm sm:text-base font-extrabold tracking-wider bg-stone-800 border-2 border-stone-600 text-stone-500 transition-all select-none touch-none disabled:opacity-45 disabled:pointer-events-none';
-          if (cueBar) {
-            cueBar.classList.add('hidden');
-            cueBar.innerHTML = '';
-          }
+          actionPushBtn.className = 'w-24 sm:w-28 py-3 px-3 rounded-xl text-lg sm:text-xl font-extrabold tracking-wider bg-stone-800 border-2 border-stone-600 text-stone-500 transition-all select-none touch-none disabled:opacity-45 disabled:pointer-events-none';
         }
       }
 
@@ -3259,7 +3215,6 @@
       saveSlotState();
     }
 
-    // 初期リール色分け＆UI反映
     [7, 7, 7].forEach((n, idx) => {
       styleSlotReelElement(document.getElementById(`slot-reel-${idx}`), n, slotState.mode);
     });
@@ -3273,7 +3228,6 @@
     });
 
     function getAdjacentReachMissNumber(reachNum) {
-      // リーチ図柄の1つ前（-1）または1つ後（+1）を1〜9循環で返す
       const offset = Math.random() < 0.5 ? -1 : 1;
       return ((reachNum - 1 + offset + 9) % 9) + 1;
     }
@@ -3306,16 +3260,15 @@
         document.getElementById('slot-reel-2')
       ];
 
-      // モード別大当り確率
-      const hitDenominator = currentMode === 'kakuhen' ? 48.4 : currentMode === 'jitan' ? 64.8 : 158.4;
+      // 大当り確率：1/154.7(通常) / 1/65.7(時短) / 1/50.8(確変)
+      const hitDenominator = currentMode === 'kakuhen' ? 50.8 : currentMode === 'jitan' ? 65.7 : 154.7;
       const isBigHit = Math.random() < 1 / hitDenominator;
       const isTokuzuHit = isBigHit && Math.random() < 0.25;
       const isZukaraHit = isBigHit && !isTokuzuHit;
-      // ハズレ時でも約16%で左右テンパイ（図柄リーチ演出）発生
       const isZukaraReach = isZukaraHit || (!isBigHit && Math.random() < 0.16);
 
       let finalNums = [1, 2, 3];
-      let hitType = null; // 'zukara' | 'tokuzu' | null
+      let hitType = null;
 
       if (isZukaraHit) {
         const hitNum = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
@@ -3326,13 +3279,11 @@
         finalNums = baseSet.sort(() => Math.random() - 0.5);
         hitType = 'tokuzu';
       } else if (isZukaraReach) {
-        // 図柄リーチハズレ：7図柄テンパイは大当り濃厚のため除外し、1〜9の7以外から選出
         const nonSevenNumbers = SMASLOT_NUMBERS.filter((n) => n !== 7);
         const reachNum = nonSevenNumbers[Math.floor(Math.random() * nonSevenNumbers.length)];
         const missCenter = getAdjacentReachMissNumber(reachNum);
         finalNums = [reachNum, missCenter, reachNum];
       } else {
-        // 通常ハズレ（左右非同一かつ特図非成立）
         let n0 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
         let n2 = SMASLOT_NUMBERS[Math.floor(Math.random() * SMASLOT_NUMBERS.length)];
         if (n2 === n0) n2 = (n0 % 9) + 1;
@@ -3386,7 +3337,6 @@
       }
 
       function startBlueRespinChallenge(blueNum, modeAtSpin) {
-        // 青図柄当選後、まず3リール揃った状態で2秒間ピタッと停止して見せる
         reelEls.forEach((el) => {
           el.classList.remove('scale-105');
           styleSlotReelElement(el, blueNum, modeAtSpin);
@@ -3397,7 +3347,6 @@
           const redPool = SMASLOT_NUMBERS.filter((n) => getSymbolColorTier(n, modeAtSpin) === 'red');
           const respinChoices = [blueNum, ...redPool];
 
-          // 2秒停止後に再抽選回転へ移行し、専用「PUSH」ボタンが点灯
           const respinIntervals = reelEls.map((el, idx) => {
             el.classList.add('scale-105');
             return setInterval(() => {
@@ -3413,7 +3362,6 @@
             respinIntervals.forEach((iv) => clearInterval(iv));
             reelEls.forEach((el) => el.classList.remove('scale-105'));
 
-            // 約45%の確率で赤図柄へ昇格、非昇格でも必ず同じ図柄を3つ揃えて置く
             const isPromoted = redPool.length > 0 && Math.random() < 0.45;
             const finalHitNum = isPromoted
               ? redPool[Math.floor(Math.random() * redPool.length)]
@@ -3443,7 +3391,6 @@
             const hitNum = finalNums[0];
             const tier = getSymbolColorTier(hitNum, currentMode);
             if (tier === 'blue') {
-              // 青図柄当選時は再抽選モードへ突入！
               startBlueRespinChallenge(hitNum, currentMode);
               return;
             }
@@ -3453,10 +3400,9 @@
             isSlotSpinning = false;
             const winMedals = currentMode === 'kakuhen' ? 45 : 3;
             slotState.medals += winMedals;
-            if (currentMode === 'kakuhen') {
-              slotState.remaining = 100;
-            }
-            showToast(`🎉 特図大当り（${finalNums.join('・')}）！+${winMedals}枚獲得！`);
+            slotState.mode = 'kakuhen';
+            slotState.remaining = 100;
+            showToast(`🎉 特図大当り（${finalNums.join('・')}）！+${winMedals}枚＆確変中100回！`);
             launchCrackerCelebration();
             updateSlotUi();
           }
@@ -3484,7 +3430,6 @@
           updateSlotUi();
         }
 
-        // オートON状態なら1回転終了後に1秒（1000ms）待機して再スタート
         if (isAutoSpinActive) {
           autoSpinTimer = setTimeout(() => {
             if (isAutoSpinActive) executeSingleSlotSpin();
@@ -3492,21 +3437,18 @@
         }
       }
 
-      // 1番目：左リール（idx = 0）停止
       setTimeout(() => {
         clearInterval(intervals[0]);
         styleSlotReelElement(reelEls[0], finalNums[0], currentMode);
         reelEls[0].classList.remove('scale-105');
       }, 420);
 
-      // 2番目：右リール（idx = 2）停止 → 図柄リーチ判定（特図はPUSHなし）
       setTimeout(() => {
         clearInterval(intervals[2]);
         styleSlotReelElement(reelEls[2], finalNums[2], currentMode);
         reelEls[2].classList.remove('scale-105');
 
         if (isZukaraReach && finalNums[0] === finalNums[2]) {
-          // 図柄リーチ成立！中央リールがリーチ図柄から1個ずつ高速回転へ切替
           clearInterval(intervals[1]);
           const reachNum = finalNums[0];
           let stepNum = reachNum;
@@ -3522,7 +3464,6 @@
           pendingReachResolve = finalizeCenterReelAndJudge;
           updateSlotUi();
         } else {
-          // 通常停止＆特図停止：単押し・オート共通のハズレ/特図停止演出
           setTimeout(() => {
             finalizeCenterReelAndJudge();
           }, 300);
@@ -3534,7 +3475,7 @@
       if (isAutoSpinActive) return;
       isAutoSpinActive = true;
       updateSlotUi();
-      showToast('🔥 オートON（1秒間隔・リーチ＆再抽選はPUSHボタン）');
+      showToast('🔥 オートON（1秒間隔・リーチ＆再抽選は●ボタン）');
       if (!isSlotSpinning) {
         executeSingleSlotSpin();
       }
@@ -3553,7 +3494,6 @@
       }
     }
 
-    // 1. 「回すボタン」（単押しで1回転・長押しでオートON/OFFトグル）
     const spinSlotBtn = document.getElementById('spin-slot-btn');
     spinSlotBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -3588,7 +3528,6 @@
       }
     });
 
-    // 2. 独立した「PUSHボタン」（リーチ当落決定＆青図柄再抽選専用：PUSH / 連打！ / 長押し！対応）
     const actionPushBtn = document.getElementById('slot-action-push-btn');
     let actionHoldTimer = null;
 
@@ -3611,7 +3550,6 @@
           return;
         }
         if (currentReachCue && currentReachCue.btnAction === 'hold') {
-          actionPushBtn.textContent = 'チャージ中...';
           clearTimeout(actionHoldTimer);
           actionHoldTimer = setTimeout(() => {
             if (isReachWaitingPush && typeof pendingReachResolve === 'function') {
@@ -3620,7 +3558,6 @@
           }, 550);
           return;
         }
-        // デフォルト PUSH
         pendingReachResolve();
       }
     });
@@ -3630,15 +3567,12 @@
         if (actionHoldTimer) {
           clearTimeout(actionHoldTimer);
           actionHoldTimer = null;
-          if (isReachWaitingPush && currentReachCue && currentReachCue.btnAction === 'hold') {
-            actionPushBtn.textContent = '長押し！';
-          }
         }
       });
     });
 
     // =========================================================================
-    // 🪙 メダル全排出ダーツゲーム（🪙5で1本 ／ 中央+35から-7ずつ ／ 外枠-3）
+    // 🪙 メダル全排出ダーツゲーム
     // =========================================================================
     let dartsAmmo = 0;
     let dartsTotalScore = 0;
@@ -3727,7 +3661,6 @@
       const hitY = Math.max(10, Math.min(230, dartsCurrentY + (Math.random() - 0.5) * 14));
       const dist = Math.hypot(hitX - 120, hitY - 120);
 
-      // 中央 +35 から -7 ずつ（+35 -> +28 -> +21 -> +14 -> +7 -> 0）、外枠は -3
       let deltaMedals = -3;
       let pts = 0;
       let label = '💀 外枠アウト（-3枚）';
@@ -3828,9 +3761,9 @@
       modal.classList.add('flex');
     }
 
-    /**
-     * リアルタイム秒数時計（対象色発光付き）＆背景スライドショー制御
-     */
+    // =========================================================================
+    // 時計・テーマ・スライドショー・メニュー制御
+    // =========================================================================
     function applyClockColor(colorKey) {
       const validKey = CLOCK_GLOW_STYLES[colorKey] ? colorKey : 'black';
       state.clockColor = validKey;
@@ -3954,9 +3887,6 @@
       }
     }
 
-    /**
-     * 画面設定モーダル制御（アプリ色6色 ＋ 背景スライドショー最大3枚）
-     */
     function renderBgSlotsModal() {
       const grid = document.getElementById('bg-slots-grid');
       const addLabel = document.getElementById('add-bg-image-label');
@@ -4076,7 +4006,6 @@
       const targetFiles = files.slice(0, remainingSlots);
       try {
         for (const file of targetFiles) {
-          // 高画質スライドショー用に最大2560px・品質0.95で保持
           const { base64Data, mimeType } = await resizeImageToBase64(file, 2560, 0.95);
           state.bgImages.push(`data:${mimeType};base64,${base64Data}`);
         }
@@ -4091,7 +4020,6 @@
       }
     });
 
-    // 左アイコン（アプリ選択メニュー）＆右三点リーダー（︙）メニューの開閉制御
     const appSwitcherBtn = document.getElementById('app-switcher-btn');
     const appTitleTrigger = document.getElementById('app-title-switcher-trigger');
     const appSwitcherMenu = document.getElementById('app-switcher-menu');
@@ -4146,9 +4074,6 @@
       });
     });
 
-    /**
-     * アプリ切り替え（予算 ／ 家計簿 ／ タイムライン ／ スケジュール ／ 在庫リスト）
-     */
     function switchTab(tabName) {
       const validTabs = ['planner', 'ledger', 'timeline', 'schedule', 'inventory'];
       state.activeTab = validTabs.includes(tabName) ? tabName : 'planner';
@@ -4197,9 +4122,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    /**
-     * 予算上の各合計金額を計算（月収＝基本給＋交通費支給）
-     */
     function computeMetrics() {
       let payrollTotal = 0;
       let expenseTotal = 0;
@@ -4235,9 +4157,6 @@
       };
     }
 
-    /**
-     * 予算タブのサマリー＆構成比バー更新
-     */
     function updatePlannerSummary() {
       const m = computeMetrics();
 
@@ -4318,9 +4237,6 @@
       });
     }
 
-    /**
-     * 予算カテゴリカード生成
-     */
     function createPlannerCategoryCard(cat) {
       const m = computeMetrics();
       const catSum = m.categoryTotals[cat.key] || 0;
@@ -4508,9 +4424,6 @@
       return state.categories.find((c) => c.key === categoryKey) || state.categories[state.categories.length - 1];
     }
 
-    /**
-     * ワンタップボタン描画（追加・変更・削除対応）
-     */
     function renderQuickPresets() {
       const container = document.getElementById('quick-expense-buttons');
       const editToggleBtn = document.getElementById('toggle-edit-presets-btn');
@@ -4612,9 +4525,6 @@
       });
     }
 
-    /**
-     * ワンタップ追加・変更モーダル制御
-     */
     const presetModal = document.getElementById('preset-modal');
     const presetForm = document.getElementById('preset-form');
     const presetCatSelect = document.getElementById('preset-category-select');
@@ -4700,9 +4610,6 @@
       saveState();
     });
 
-    /**
-     * 家計簿フォームのカテゴリ・項目名候補を予算項目と同期
-     */
     function syncLedgerFormOptions() {
       const catSelect = document.getElementById('entry-category');
       const datalist = document.getElementById('entry-item-suggestions');
@@ -4731,9 +4638,6 @@
       }
     }
 
-    /**
-     * 家計簿明細の追加（日付＋時刻＋タイムスタンプ付き）
-     */
     function addLedgerEntry({ date, time, categoryKey, itemName, amount, memo, source }) {
       const monthKey = date && date.length >= 7 ? date.slice(0, 7) : state.selectedMonth;
       const entries = getMonthEntries(monthKey);
@@ -4759,42 +4663,32 @@
       renderLedgerView();
     }
 
-    /**
-     * 固定費・給与天引きを今月に一括自動記入
-     */
-    function autoFillFixedAndPayroll() {
-      const monthKey = state.selectedMonth;
+    function autoFillFixedExpensesForMonth(monthKey) {
       const entries = getMonthEntries(monthKey);
-      const defaultDate = `${monthKey}-01`;
+      const firstDay = `${monthKey}-01`;
       const nowTime = getCurrentTimeString();
       let addedCount = 0;
 
       state.categories.forEach((cat) => {
+        if (!cat.autoFillDefault) return;
         cat.fields.forEach((field) => {
-          if ((Number(field.value) || 0) <= 0) return;
-
-          const shouldAutoFill =
-            cat.autoFillDefault ||
-            field.key === 'subscriptions' ||
-            field.key === 'memberships';
-
-          if (!shouldAutoFill) return;
+          const val = Number(field.value) || 0;
+          if (val <= 0) return;
 
           const alreadyExists = entries.some(
-            (e) => e.categoryKey === cat.key && e.itemName === field.label && e.source === '自動記入'
+            (e) => e.categoryKey === cat.key && e.itemName === field.label && e.source === '予算自動記入'
           );
-
           if (!alreadyExists) {
             entries.push({
-              id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              date: defaultDate,
+              id: `auto_${monthKey}_${field.key}_${Date.now()}_${addedCount}`,
+              date: firstDay,
               time: nowTime,
-              createdAt: Date.now(),
+              createdAt: Date.now() + addedCount,
               categoryKey: cat.key,
               itemName: field.label,
-              amount: Number(field.value) || 0,
-              memo: '予算設定より自動反映',
-              source: '自動記入',
+              amount: val,
+              memo: '予算設定から自動記入',
+              source: '予算自動記入',
               synced: false
             });
             addedCount++;
@@ -4804,42 +4698,43 @@
 
       saveState();
       renderLedgerView();
+
       if (addedCount > 0) {
-        showToast(`${monthKey} に ${addedCount}件の天引き・固定費を自動記入しました`);
+        showToast(`給与天引き・固定費など ${addedCount}件 を自動記入しました`);
       } else {
-        showToast('すでに今月分の天引き・固定費は自動記入済みです');
+        showToast('すでに今月の固定費・天引きは自動記入済みです');
       }
     }
 
-    /**
-     * 家計簿画面全体の描画（実績サマリー・予算比較・明細リスト）
-     */
+    document.getElementById('auto-fill-fixed-btn').addEventListener('click', () => {
+      autoFillFixedExpensesForMonth(state.selectedMonth);
+    });
+
     function renderLedgerView() {
-      const monthKey = state.selectedMonth;
-      const entries = getMonthEntries(monthKey);
       const m = computeMetrics();
+      const entries = getMonthEntries(state.selectedMonth);
 
       let actualPayroll = 0;
       let actualExpense = 0;
       const actualByCat = {};
       const actualByItem = {};
 
-      state.categories.forEach((c) => {
-        actualByCat[c.key] = 0;
+      state.categories.forEach((cat) => {
+        actualByCat[cat.key] = 0;
+        actualByItem[cat.key] = {};
       });
 
       entries.forEach((e) => {
         const amt = Number(e.amount) || 0;
         const catMeta = getCategoryMeta(e.categoryKey);
-        actualByCat[catMeta.key] = (actualByCat[catMeta.key] || 0) + amt;
-
-        const itemKey = `${catMeta.key}::${e.itemName}`;
-        actualByItem[itemKey] = (actualByItem[itemKey] || 0) + amt;
-
         if (catMeta.isDeduction) {
           actualPayroll += amt;
         } else {
           actualExpense += amt;
+        }
+        if (actualByCat[catMeta.key] !== undefined) {
+          actualByCat[catMeta.key] += amt;
+          actualByItem[catMeta.key][e.itemName] = (actualByItem[catMeta.key][e.itemName] || 0) + amt;
         }
       });
 
@@ -4847,20 +4742,19 @@
       const actualNet = m.totalGross - effectivePayroll;
       const realSavings = actualNet - actualExpense;
       const budgetRemaining = m.expenseTotal - actualExpense;
-      const diffVsBudget = realSavings - m.finalSavings;
+      const diffFromPlan = realSavings - m.finalSavings;
 
-      const realSavingsEl = document.getElementById('ledger-real-savings');
-      realSavingsEl.textContent = formatYen(realSavings);
-      realSavingsEl.className =
+      document.getElementById('ledger-real-savings').textContent = formatYen(realSavings);
+      document.getElementById('ledger-real-savings').className =
         realSavings < 0
           ? 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-rose-700'
           : 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-stone-900';
 
       const diffBadge = document.getElementById('ledger-diff-badge');
-      const diffSign = diffVsBudget >= 0 ? '+' : '';
-      diffBadge.textContent = `予算比 ${diffSign}${formatYen(diffVsBudget)}`;
+      const diffSign = diffFromPlan >= 0 ? '+' : '';
+      diffBadge.textContent = `予算比 ${diffSign}${formatYen(diffFromPlan)}`;
       diffBadge.className =
-        diffVsBudget < 0
+        diffFromPlan < 0
           ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 tabular-nums'
           : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums';
 
@@ -4874,335 +4768,171 @@
           ? 'text-sm sm:text-base font-bold tabular-nums text-rose-700'
           : 'text-sm sm:text-base font-bold tabular-nums text-emerald-700';
 
-      const burnPct = m.expenseTotal > 0 ? Math.min(100, Math.round((actualExpense / m.expenseTotal) * 100)) : 0;
+      const burnPct = m.expenseTotal > 0 ? Math.round((actualExpense / m.expenseTotal) * 100) : 0;
       document.getElementById('ledger-burn-rate-text').textContent =
         `${burnPct}%（${formatYen(actualExpense)} / ${formatYen(m.expenseTotal)}）`;
       const burnBar = document.getElementById('ledger-burn-bar');
-      burnBar.style.width = `${burnPct}%`;
+      burnBar.style.width = `${Math.min(burnPct, 100)}%`;
       burnBar.className =
-        actualExpense > m.expenseTotal
+        burnPct > 100
           ? 'h-full bg-rose-600 transition-all duration-300'
+          : burnPct > 85
+          ? 'h-full bg-amber-500 transition-all duration-300'
           : 'h-full bg-teal-700 transition-all duration-300';
 
-      // カテゴリ・項目別 予算 vs 実績
-      const compareContainer = document.getElementById('budget-vs-actual-container');
-      compareContainer.innerHTML = '';
+      const compContainer = document.getElementById('budget-vs-actual-container');
+      compContainer.innerHTML = '';
 
       state.categories.forEach((cat) => {
-        const budgetCatTotal = m.categoryTotals[cat.key] || 0;
+        const plannedCatTotal = m.categoryTotals[cat.key] || 0;
         const actualCatTotal = actualByCat[cat.key] || 0;
-        const catDiff = budgetCatTotal - actualCatTotal;
-        const pct = budgetCatTotal > 0 ? Math.min(100, Math.round((actualCatTotal / budgetCatTotal) * 100)) : 0;
+        const catDiff = plannedCatTotal - actualCatTotal;
+        const catPct = plannedCatTotal > 0 ? Math.min(Math.round((actualCatTotal / plannedCatTotal) * 100), 100) : (actualCatTotal > 0 ? 100 : 0);
 
         const block = document.createElement('div');
         block.className = 'rounded-xl border border-stone-200/80 bg-stone-50/70 p-3.5 space-y-2.5';
 
-        const headerHtml = `
+        const itemRowsHtml = cat.fields
+          .map((f) => {
+            const act = actualByItem[cat.key][f.label] || 0;
+            const rem = f.value - act;
+            return `
+              <div class="flex items-center justify-between text-xs py-1 border-t border-stone-200/50 first:border-t-0">
+                <span class="font-medium text-stone-700">${f.label}</span>
+                <div class="flex items-center gap-3 tabular-nums">
+                  <span class="text-stone-500">予算 ${formatYen(f.value)}</span>
+                  <span class="font-bold text-stone-900">実績 ${formatYen(act)}</span>
+                  <span class="w-20 text-right font-semibold ${rem < 0 ? 'text-rose-700' : 'text-teal-800'}">
+                    ${rem >= 0 ? `残 ${formatYen(rem)}` : `超過 ${formatYen(Math.abs(rem))}`}
+                  </span>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        const knownLabels = new Set(cat.fields.map((f) => f.label));
+        const extraLabels = Object.keys(actualByItem[cat.key]).filter((lbl) => !knownLabels.has(lbl));
+        const extraRowsHtml = extraLabels
+          .map((lbl) => {
+            const act = actualByItem[cat.key][lbl];
+            return `
+              <div class="flex items-center justify-between text-xs py-1 border-t border-stone-200/50">
+                <span class="font-medium text-amber-900">${lbl} <span class="text-[10px] text-stone-400">(予算外項目)</span></span>
+                <div class="flex items-center gap-3 tabular-nums">
+                  <span class="text-stone-400">予算 ¥0</span>
+                  <span class="font-bold text-stone-900">実績 ${formatYen(act)}</span>
+                  <span class="w-20 text-right font-semibold text-amber-800">スポット</span>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        block.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full" style="background-color:${cat.color}"></span>
               <span class="text-sm font-bold text-stone-900">${cat.number} ${cat.label}</span>
             </div>
-            <div class="flex items-center gap-3 text-xs tabular-nums">
-              <span class="text-stone-500">予算 ${formatYen(budgetCatTotal)}</span>
-              <span class="font-bold text-stone-900">実績 ${formatYen(actualCatTotal)}</span>
-              <span class="font-bold ${catDiff < 0 ? 'text-rose-700' : 'text-emerald-700'}">
-                ${catDiff < 0 ? `超過 ${formatYen(Math.abs(catDiff))}` : `残り ${formatYen(catDiff)}`}
+            <div class="flex items-center gap-2 text-xs tabular-nums">
+              <span class="text-stone-500">予算 ${formatYen(plannedCatTotal)}</span>
+              <span>/</span>
+              <span class="font-extrabold text-stone-900">実績 ${formatYen(actualCatTotal)}</span>
+              <span class="px-2 py-0.5 rounded-full font-bold ${
+                catDiff < 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100/80 text-emerald-900'
+              }">
+                ${catDiff >= 0 ? `残り ${formatYen(catDiff)}` : `${formatYen(Math.abs(catDiff))} オーバー`}
               </span>
             </div>
           </div>
           <div class="w-full h-1.5 rounded-full bg-stone-200/80 overflow-hidden">
-            <div class="h-full transition-all duration-300" style="width:${pct}%; background-color:${catDiff < 0 ? '#be123c' : cat.color};"></div>
+            <div class="h-full transition-all duration-300" style="width:${catPct}%; background-color:${catDiff < 0 ? '#be123c' : cat.color}"></div>
           </div>
+          <div class="pt-1">${itemRowsHtml}${extraRowsHtml}</div>
         `;
-        block.innerHTML = headerHtml;
-
-        const itemsGrid = document.createElement('div');
-        itemsGrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1';
-
-        const matchedNames = new Set();
-        cat.fields.forEach((f) => {
-          matchedNames.add(f.label);
-          const itemActual = actualByItem[`${cat.key}::${f.label}`] || 0;
-          const itemRem = f.value - itemActual;
-
-          const itemRow = document.createElement('div');
-          itemRow.className = 'flex items-center justify-between text-xs bg-white px-2.5 py-1.5 rounded-lg border border-stone-200/60 tabular-nums';
-          itemRow.innerHTML = `
-            <span class="font-medium text-stone-700 truncate pr-2">${f.label}</span>
-            <span class="shrink-0">
-              <span class="font-bold text-stone-900">${formatYen(itemActual)}</span>
-              <span class="text-stone-400"> / ${formatYen(f.value)}</span>
-              <span class="ml-1 font-semibold ${itemRem < 0 ? 'text-rose-700' : 'text-teal-700'}">
-                (${itemRem >= 0 ? `残${formatYen(itemRem)}` : `-${formatYen(Math.abs(itemRem))}`})
-              </span>
-            </span>
-          `;
-          itemsGrid.appendChild(itemRow);
-        });
-
-        entries
-          .filter((e) => e.categoryKey === cat.key && !matchedNames.has(e.itemName))
-          .forEach((extraEntry) => {
-            if (matchedNames.has(extraEntry.itemName)) return;
-            matchedNames.add(extraEntry.itemName);
-            const extraSum = actualByItem[`${cat.key}::${extraEntry.itemName}`] || 0;
-            const extraRow = document.createElement('div');
-            extraRow.className = 'flex items-center justify-between text-xs bg-amber-50/70 px-2.5 py-1.5 rounded-lg border border-amber-200/70 tabular-nums';
-            extraRow.innerHTML = `
-              <span class="font-medium text-stone-800 truncate pr-2">${extraEntry.itemName}（予算外）</span>
-              <span class="font-bold text-amber-900 shrink-0">${formatYen(extraSum)}</span>
-            `;
-            itemsGrid.appendChild(extraRow);
-          });
-
-        block.appendChild(itemsGrid);
-        compareContainer.appendChild(block);
+        compContainer.appendChild(block);
       });
 
-      // 明細リスト描画
-      const listEl = document.getElementById('ledger-entries-list');
-      const countEl = document.getElementById('ledger-entry-count');
-      countEl.textContent = `${entries.length}件`;
-      listEl.innerHTML = '';
+      const listContainer = document.getElementById('ledger-entries-list');
+      document.getElementById('ledger-entry-count').textContent = `${entries.length}件`;
+      listContainer.innerHTML = '';
 
       if (entries.length === 0) {
-        listEl.innerHTML = `
-          <div class="py-8 text-center text-xs sm:text-sm text-stone-400">
-            まだ今月の明細がありません。上の「固定費・給与天引きを自動記入」またはクイックボタン・入力フォームから追加できます。
+        listContainer.innerHTML = `
+          <div class="py-10 text-center space-y-2">
+            <p class="text-sm font-semibold text-stone-500">まだ今月の明細が記入されていません</p>
+            <p class="text-xs text-stone-400">上の「ワンタップ変動費」「手入力フォーム」または「レシート撮影」から簡単に記録できます</p>
           </div>
         `;
         return;
       }
 
       const sortedEntries = [...entries].sort((a, b) => {
-        const dtA = `${a.date} ${a.time || '00:00'}`;
-        const dtB = `${b.date} ${b.time || '00:00'}`;
-        return dtB.localeCompare(dtA);
+        const dtA = `${a.date || ''} ${a.time || '00:00'}`;
+        const dtB = `${b.date || ''} ${b.time || '00:00'}`;
+        if (dtA !== dtB) return dtB.localeCompare(dtA);
+        return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
       });
-
       sortedEntries.forEach((entry) => {
         const catMeta = getCategoryMeta(entry.categoryKey);
         const row = document.createElement('div');
-        row.className = 'py-2.5 flex items-center justify-between gap-3 animate-fade-in';
+        row.className = 'py-3 flex items-center justify-between gap-3 animate-fade-in';
 
-        const sourceBadgeClass =
-          entry.source === '自動記入'
-            ? 'bg-stone-100 text-stone-700 border-stone-200'
-            : entry.source === 'ワンタップ'
-            ? 'bg-amber-50 text-amber-800 border-amber-200'
-            : entry.source === 'レシートAI'
-            ? 'bg-purple-50 text-purple-800 border-purple-200'
-            : 'bg-teal-50 text-teal-800 border-teal-200';
-
-        const syncedBadgeHtml = entry.synced
-          ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">シート記入済</span>`
+        const timeText = entry.time ? ` ${entry.time}` : '';
+        const syncedBadge = entry.synced
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">シート済</span>'
           : '';
 
         row.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-xs font-semibold text-stone-500 tabular-nums">${entry.date} ${entry.time || '00:00'}</span>
-              <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-800">
-                <span class="w-2 h-2 rounded-full" style="background-color:${catMeta.color}"></span>
-                ${catMeta.label}
-              </span>
-              <span class="text-xs sm:text-sm font-bold text-stone-900 truncate">${entry.itemName}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded border ${sourceBadgeClass}">${entry.source}</span>
-              ${syncedBadgeHtml}
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${catMeta.color}"></span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-semibold tabular-nums text-stone-500">${entry.date}${timeText}</span>
+                <span class="text-xs px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 font-semibold">${catMeta.label}</span>
+                <span class="text-sm font-bold text-stone-900 truncate">${entry.itemName}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80">${entry.source}</span>
+                ${syncedBadge}
+              </div>
+              ${entry.memo ? `<p class="text-xs text-stone-500 mt-0.5 truncate">${entry.memo}</p>` : ''}
             </div>
-            ${entry.memo ? `<p class="text-[11px] text-stone-500 mt-0.5 truncate">${entry.memo}</p>` : ''}
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span class="text-sm sm:text-base font-extrabold tabular-nums text-stone-900">
-              ${formatYen(entry.amount)}
-            </span>
+            <span class="text-sm sm:text-base font-extrabold tabular-nums text-stone-900">${formatYen(entry.amount)}</span>
+            <button
+              type="button"
+              data-delete-id="${entry.id}"
+              title="この明細を削除"
+              class="p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
         `;
 
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.title = 'この明細を削除';
-        delBtn.className = 'p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer';
-        delBtn.innerHTML = `
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        `;
-        delBtn.addEventListener('click', () => {
-          state.ledgerByMonth[monthKey] = entries.filter((item) => item.id !== entry.id);
+        row.querySelector('[data-delete-id]').addEventListener('click', () => {
+          state.ledgerByMonth[state.selectedMonth] = getMonthEntries(state.selectedMonth).filter(
+            (item) => item.id !== entry.id
+          );
           saveState();
           renderLedgerView();
-          showToast(`「${entry.itemName}」を削除しました`);
+          showToast('明細を削除しました');
         });
 
-        row.querySelector('div:last-child').appendChild(delBtn);
-        listEl.appendChild(row);
+        listContainer.appendChild(row);
       });
     }
 
-    /**
-     * 項目追加モーダル制御
-     */
-    const modal = document.getElementById('add-item-modal');
-    const modalTitle = document.getElementById('modal-title');
-    const newItemNameInput = document.getElementById('new-item-name');
-    const newItemAmountInput = document.getElementById('new-item-amount');
-
-    function openAddItemModal(cat) {
-      activeModalCategoryKey = cat.key;
-      modalTitle.textContent = `「${cat.number} ${cat.label}」に項目を追加`;
-      newItemNameInput.value = '';
-      newItemAmountInput.value = '3000';
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      setTimeout(() => newItemNameInput.focus(), 50);
-    }
-
-    function closeAddItemModal() {
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      activeModalCategoryKey = null;
-    }
-
-    document.getElementById('close-modal-btn').addEventListener('click', closeAddItemModal);
-    document.getElementById('cancel-modal-btn').addEventListener('click', closeAddItemModal);
-
-    document.getElementById('add-item-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = newItemNameInput.value.trim();
-      const amount = Math.max(0, Number(newItemAmountInput.value) || 0);
-      if (!name || !activeModalCategoryKey) return;
-
-      const targetCat = state.categories.find((c) => c.key === activeModalCategoryKey);
-      if (targetCat) {
-        targetCat.open = true;
-        targetCat.fields.push({
-          key: `custom_${Date.now()}`,
-          label: name,
-          value: amount,
-          min: 0,
-          max: Math.max(50000, amount * 2),
-          step: 500,
-          custom: true
-        });
-        renderPlannerCategories();
-        updatePlannerSummary();
-        saveState();
-        showToast(`「${name}」を追加しました`);
-      }
-      closeAddItemModal();
-    });
-
-    /**
-     * 月収（基本給＋交通費支給）スライダー＆数値入力連動
-     */
-    const grossInput = document.getElementById('gross-income-input');
-    const grossSlider = document.getElementById('gross-income-slider');
-    const commuteInput = document.getElementById('commute-allowance-input');
-    const commuteSlider = document.getElementById('commute-allowance-slider');
-
-    grossInput.value = state.grossIncome;
-    grossSlider.value = Math.min(500000, state.grossIncome);
-    if (state.grossIncome > 500000) grossSlider.max = state.grossIncome;
-
-    commuteInput.value = state.commuteAllowance;
-    commuteSlider.value = Math.min(50000, state.commuteAllowance);
-    if (state.commuteAllowance > 50000) commuteSlider.max = state.commuteAllowance;
-
-    let grossInputUndoCaptured = false;
-    grossInput.addEventListener('focus', () => {
-      grossInputUndoCaptured = false;
-    });
-
-    grossInput.addEventListener('input', () => {
-      if (!grossInputUndoCaptured) {
-        pushUndoSnapshot();
-        grossInputUndoCaptured = true;
-      }
-      const val = Math.max(0, Number(grossInput.value) || 0);
-      state.grossIncome = val;
-      if (val > Number(grossSlider.max)) grossSlider.max = val;
-      grossSlider.value = val;
-      updatePlannerSummary();
-      saveState(false);
-    });
-
-    attachSafeRangeBehavior(grossSlider, (val, isRevert) => {
-      state.grossIncome = val;
-      grossInput.value = val;
-      updatePlannerSummary();
-      if (!isRevert) {
-        saveState(false);
-      }
-    });
-
-    let commuteInputUndoCaptured = false;
-    commuteInput.addEventListener('focus', () => {
-      commuteInputUndoCaptured = false;
-    });
-
-    commuteInput.addEventListener('input', () => {
-      if (!commuteInputUndoCaptured) {
-        pushUndoSnapshot();
-        commuteInputUndoCaptured = true;
-      }
-      const val = Math.max(0, Number(commuteInput.value) || 0);
-      state.commuteAllowance = val;
-      if (val > Number(commuteSlider.max)) commuteSlider.max = val;
-      commuteSlider.value = val;
-      updatePlannerSummary();
-      saveState(false);
-    });
-
-    attachSafeRangeBehavior(commuteSlider, (val, isRevert) => {
-      state.commuteAllowance = val;
-      commuteInput.value = val;
-      updatePlannerSummary();
-      if (!isRevert) {
-        saveState(false);
-      }
-    });
-
-    /**
-     * 家計簿フォーム・対象月・自動記入イベント
-     */
-    const monthPicker = document.getElementById('ledger-month-picker');
-    const entryDateInput = document.getElementById('entry-date');
-    const entryTimeInput = document.getElementById('entry-time');
-
-    function syncDateInputWithSelectedMonth() {
-      const today = getTodayDateString();
-      if (today.startsWith(state.selectedMonth)) {
-        entryDateInput.value = today;
-      } else {
-        entryDateInput.value = `${state.selectedMonth}-01`;
-      }
-      if (entryTimeInput) {
-        entryTimeInput.value = getCurrentTimeString();
-      }
-    }
-
-    monthPicker.value = state.selectedMonth;
-    syncDateInputWithSelectedMonth();
-
-    monthPicker.addEventListener('change', () => {
-      if (!monthPicker.value) return;
-      state.selectedMonth = monthPicker.value;
-      syncDateInputWithSelectedMonth();
-      saveState();
-      renderLedgerView();
-    });
-
-    document.getElementById('auto-fill-fixed-btn').addEventListener('click', autoFillFixedAndPayroll);
-
     document.getElementById('ledger-entry-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const date = entryDateInput.value || `${state.selectedMonth}-01`;
-      const time = entryTimeInput.value || getCurrentTimeString();
+      const date = document.getElementById('entry-date').value;
+      const time = document.getElementById('entry-time').value || getCurrentTimeString();
       const categoryKey = document.getElementById('entry-category').value;
       const itemName = document.getElementById('entry-item-name').value.trim();
-      const amount = Math.max(1, Number(document.getElementById('entry-amount').value) || 0);
+      const amount = Number(document.getElementById('entry-amount').value);
       const memo = document.getElementById('entry-memo').value.trim();
 
       if (!itemName || amount <= 0) return;
@@ -5217,48 +4947,198 @@
         source: '手入力'
       });
 
-      document.getElementById('entry-item-name').value = '';
       document.getElementById('entry-amount').value = '';
       document.getElementById('entry-memo').value = '';
-      entryTimeInput.value = getCurrentTimeString();
-      showToast(`「${itemName}」${formatYen(amount)} を記入しました`);
+      document.getElementById('entry-time').value = getCurrentTimeString();
+      showToast(`「${itemName}」${formatYen(amount)}（${time}）を家計簿に記入しました`);
     });
 
     document.getElementById('clear-month-entries-btn').addEventListener('click', () => {
-      const monthKey = state.selectedMonth;
-      const entries = getMonthEntries(monthKey);
+      const entries = getMonthEntries(state.selectedMonth);
       if (entries.length === 0) {
-        showToast('今月の明細はすでに空です');
+        showToast('削除する明細がありません');
         return;
       }
       openConfirmDialog({
-        title: '今月の明細を削除',
-        message: `${monthKey} に記入された明細（${entries.length}件）をすべて削除しますか？`,
+        title: '今月の明細を全削除',
+        message: `${state.selectedMonth} の家計簿明細（${entries.length}件）をすべて削除しますか？`,
         buttons: [
           { label: 'キャンセル' },
           {
             label: 'すべて削除する',
             className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
             onClick: () => {
-              state.ledgerByMonth[monthKey] = [];
+              state.ledgerByMonth[state.selectedMonth] = [];
               saveState();
               renderLedgerView();
-              showToast(`${monthKey} の明細をすべて削除しました`);
+              showToast('今月の明細をすべて削除しました');
             }
           }
         ]
       });
     });
 
-    /**
-     * レシート撮影・画像挿入 → Gemini API (gemini-3-flash-preview) で自動読み取り
-     */
-    let pendingReceiptData = null;
+    // =========================================================================
+    // Googleスプレッドシート記入＆自動連携ロジック
+    // =========================================================================
+    function updateSheetsStatusIndicator() {
+      const dot = document.getElementById('sheets-status-dot');
+      if (!dot) return;
+      if (state.gasWebAppUrl) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-stone-400';
+      }
+    }
+
+    function buildSpreadsheetTsv(monthKey, entries) {
+      const header = ['対象月', '日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法'].join('\t');
+      const rows = entries.map((e) => {
+        const catMeta = getCategoryMeta(e.categoryKey);
+        const safeMemo = (e.memo || '').replace(/[\t\r\n]+/g, ' ');
+        return [
+          monthKey,
+          e.date,
+          e.time || '00:00',
+          catMeta.label,
+          e.itemName,
+          Math.round(Number(e.amount) || 0),
+          safeMemo,
+          e.source
+        ].join('\t');
+      });
+      return [header, ...rows].join('\n');
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    document.getElementById('sync-sheets-btn').addEventListener('click', async () => {
+      const entries = getMonthEntries(state.selectedMonth);
+      if (entries.length === 0) {
+        showToast('スプレッドシートに記入する明細がまだありません');
+        return;
+      }
+
+      const tsvData = buildSpreadsheetTsv(state.selectedMonth, entries);
+      let copied = false;
+      try {
+        await copyTextToClipboard(tsvData);
+        copied = true;
+      } catch (e) {
+        copied = false;
+      }
+
+      if (state.gasWebAppUrl) {
+        try {
+          showToast('Googleスプレッドシートへ送信しています...');
+          const payload = {
+            month: state.selectedMonth,
+            entries: entries.map((e) => ({
+              date: e.date,
+              time: e.time || '00:00',
+              category: getCategoryMeta(e.categoryKey).label,
+              itemName: e.itemName,
+              amount: Math.round(Number(e.amount) || 0),
+              memo: e.memo || '',
+              source: e.source || '手入力'
+            }))
+          };
+
+          await fetch(state.gasWebAppUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+
+          entries.forEach((e) => {
+            e.synced = true;
+          });
+          saveState();
+          renderLedgerView();
+          showToast(`✓ Googleスプレッドシートに ${entries.length}件 を記入しました！`);
+        } catch (err) {
+          showToast('送信エラーが発生しました（クリップボードにはコピー済みです）');
+        }
+      } else {
+        openConfirmDialog({
+          title: 'スプレッドシートに記入（TSVコピー完了）',
+          message: `${copied ? '✓ 今月の家計簿データ（' + entries.length + '件）をクリップボードにコピーしました！' : 'クリップボードへのコピーが完了しました。'}\n\n「Googleスプレッドシートを開く」を押して、A1セルで貼り付け（Ctrl+V / ⌘+V）すると表のまま一括記入できます。`,
+          buttons: [
+            { label: '閉じる' },
+            {
+              label: '連携URLを設定する',
+              className: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 cursor-pointer',
+              onClick: () => openSheetsModal()
+            },
+            {
+              label: 'Googleスプレッドシートを開く ↗',
+              className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 cursor-pointer',
+              onClick: () => window.open('https://sheets.new', '_blank', 'noopener,noreferrer')
+            }
+          ]
+        });
+      }
+    });
+
+    const sheetsModal = document.getElementById('sheets-modal');
+    const gasUrlInput = document.getElementById('gas-url-input');
+
+    function openSheetsModal() {
+      gasUrlInput.value = state.gasWebAppUrl || '';
+      sheetsModal.classList.remove('hidden');
+      sheetsModal.classList.add('flex');
+    }
+
+    function closeSheetsModal() {
+      sheetsModal.classList.add('hidden');
+      sheetsModal.classList.remove('flex');
+    }
+
+    document.getElementById('open-sheets-config-btn').addEventListener('click', openSheetsModal);
+    document.getElementById('close-sheets-modal-btn').addEventListener('click', closeSheetsModal);
+    document.getElementById('cancel-sheets-modal-btn').addEventListener('click', closeSheetsModal);
+
+    document.getElementById('save-gas-url-btn').addEventListener('click', () => {
+      state.gasWebAppUrl = gasUrlInput.value.trim();
+      saveState();
+      updateSheetsStatusIndicator();
+      closeSheetsModal();
+      showToast(state.gasWebAppUrl ? 'Googleスプレッドシート自動連携URLを保存しました' : '連携URLを解除しました');
+    });
+
+    document.getElementById('copy-gas-code-btn').addEventListener('click', async () => {
+      const code = document.getElementById('gas-sample-code').textContent;
+      try {
+        await copyTextToClipboard(code);
+        showToast('Apps Scriptコードをコピーしました');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+    });
+
+    // =========================================================================
+    // AIレシート読み取り・自動仕訳ロジック
+    // =========================================================================
+    let lastParsedReceipt = null;
 
     function resizeImageToBase64(file, maxDimension = 1280, quality = 0.85) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (ev) => {
+        reader.onload = () => {
           const img = new Image();
           img.onload = () => {
             let { width, height } = img;
@@ -5275,416 +5155,1087 @@
             canvas.width = width;
             canvas.height = height;
             const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, width, height);
             const dataUrl = canvas.toDataURL('image/jpeg', quality);
-            const base64Data = dataUrl.split(',')[1];
-            resolve({ base64Data, mimeType: 'image/jpeg', dataUrl });
+            resolve({
+              dataUrl,
+              base64Data: dataUrl.split(',')[1],
+              mimeType: 'image/jpeg'
+            });
           };
           img.onerror = reject;
-          img.src = ev.target.result;
+          img.src = reader.result;
         };
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
     }
 
-    async function callGeminiReceiptParser(base64Data, mimeType) {
-      const apiKey = '';
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+    async function analyzeReceiptImageWithAI(base64Data, mimeType) {
+      const promptText = `あなたは優秀な日本の家計簿アシスタントです。添付されたレシートまたは決済画面の画像を読み取り、以下のJSON形式のみを出力してください（マークダウンや説明文は不要です）。
 
-      const categoryChoices = state.categories
-        .map((c) => `${c.key} (${c.label}: ${c.fields.map((f) => f.label).join('・')})`)
-        .join(' / ');
+利用可能なカテゴリキー（categoryKey）一覧:
+- "payroll_deductions": ① 給与天引き（税金・社会保険、会社の出費、弁当費）
+- "fixed_housing_comms": ② 固定費（家賃、端末費、通信費、準端末費）
+- "living_transport": ③ 準固定費（交通費、生活費、スーパー・ドラッグストア・日用品・食料品）
+- "subs_entertainment": ④ 娯楽費（サブスク、メンバーシップ、課金、ゲーム・エンタメ）
+- "free_and_social": ⑤ 自由費（自由費、交流費、コンビニ・カフェ・外食・交際費・趣味）
 
-      const prompt = `このレシート画像を読み取り、家計簿に記入するための情報を抽出してください。
-利用可能なカテゴリ候補: ${categoryChoices}
-今日の日付は ${getTodayDateString()} です。レシートに日付や時刻が印字されていれば YYYY-MM-DD と HH:MM 形式で抽出し、不明な場合は今日の日付・現在時刻にしてください。
-合計金額（税込支払総額）を数値で抽出し、最も適切なカテゴリキーと項目名・店名メモを返してください。`;
+出力JSONスキーマ:
+{
+  "date": "YYYY-MM-DD形式（読み取れない場合は ${getTodayDateString()} ）",
+  "time": "HH:MM形式（読み取れない場合は ${getCurrentTimeString()} ）",
+  "storeName": "店舗名・サービス名",
+  "categoryKey": "上記5つのいずれか",
+  "itemName": "最も適切な項目名（例：生活費、交通費、自由費、交流費、課金、通信費など）",
+  "amount": 合計支払金額の整数（円）,
+  "memo": "店舗名と主な購入品目の簡潔な要約（25文字以内）"
+}`;
 
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: mimeType,
-                  data: base64Data
-                }
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              date: { type: 'STRING' },
-              time: { type: 'STRING' },
-              storeName: { type: 'STRING' },
-              categoryKey: { type: 'STRING' },
-              itemName: { type: 'STRING' },
-              amount: { type: 'NUMBER' },
-              memo: { type: 'STRING' }
-            },
-            required: ['date', 'categoryKey', 'itemName', 'amount']
-          }
-        }
-      };
-
-      let delay = 1000;
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const res = await fetch(apiUrl, {
+      const response = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          const result = await res.json();
-          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!text) throw new Error('解析結果が空でした');
-          return JSON.parse(text);
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: promptText },
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: base64Data
+                    }
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json'
+            }
+          })
         }
-        if (res.status === 429 || res.status >= 500) {
-          await new Promise((r) => setTimeout(r, delay));
-          delay *= 2;
-          continue;
-        }
-        throw new Error(`APIエラー (${res.status})`);
+      );
+
+      if (!response.ok) {
+        throw new Error(`AI解析APIエラー (${response.status})`);
       }
-      throw new Error('通信が混雑しています。しばらくしてから再試行してください。');
+
+      const result = await response.json();
+      const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleaned = rawText.replace(/```json|```/gi, '').trim();
+      const parsed = JSON.parse(cleaned);
+
+      return {
+        date: typeof parsed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : getTodayDateString(),
+        time: typeof parsed.time === 'string' && /^\d{2}:\d{2}$/.test(parsed.time) ? parsed.time : getCurrentTimeString(),
+        storeName: typeof parsed.storeName === 'string' ? parsed.storeName : 'レシート読込',
+        categoryKey: state.categories.some((c) => c.key === parsed.categoryKey) ? parsed.categoryKey : 'free_and_social',
+        itemName: typeof parsed.itemName === 'string' && parsed.itemName.trim() ? parsed.itemName.trim() : '自由費',
+        amount: Math.max(0, Math.round(Number(parsed.amount) || 0)),
+        memo: typeof parsed.memo === 'string' ? parsed.memo.trim() : (parsed.storeName || 'レシート画像より記入')
+      };
     }
 
     async function handleReceiptFileSelected(file) {
       if (!file) return;
+
       const panel = document.getElementById('receipt-ai-panel');
       const previewImg = document.getElementById('receipt-preview-img');
-      const statusBadge = document.getElementById('receipt-status-badge');
+      const badge = document.getElementById('receipt-status-badge');
       const storeLabel = document.getElementById('receipt-store-label');
       const summaryEl = document.getElementById('receipt-ai-summary');
       const actionsEl = document.getElementById('receipt-ai-actions');
 
       panel.classList.remove('hidden');
       actionsEl.classList.add('hidden');
-      statusBadge.textContent = 'AI解析中...';
-      statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-950';
-      storeLabel.textContent = '';
-      summaryEl.textContent = 'レシートの文字・金額・日付を読み取っています...';
-      pendingReceiptData = null;
+      badge.textContent = 'AI解析中...';
+      badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-950 animate-pulse';
+      storeLabel.textContent = file.name;
+      summaryEl.textContent = 'レシート画像から日付・時刻・店舗名・合計金額・予算カテゴリを自動判別しています...';
 
       try {
-        const { base64Data, mimeType, dataUrl } = await resizeImageToBase64(file, 1280, 0.85);
+        const { dataUrl, base64Data, mimeType } = await resizeImageToBase64(file);
         previewImg.src = dataUrl;
 
-        const parsed = await callGeminiReceiptParser(base64Data, mimeType);
-        const validCat = state.categories.some((c) => c.key === parsed.categoryKey)
-          ? parsed.categoryKey
-          : 'living_transport';
-        const catMeta = getCategoryMeta(validCat);
+        const parsed = await analyzeReceiptImageWithAI(base64Data, mimeType);
+        lastParsedReceipt = parsed;
 
-        const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(parsed.date || '')
-          ? parsed.date
-          : getTodayDateString();
-        const cleanTime = /^\d{2}:\d{2}$/.test(parsed.time || '')
-          ? parsed.time
-          : getCurrentTimeString();
-        const cleanAmount = Math.max(1, Math.round(Number(parsed.amount) || 0));
-        const cleanItem = (parsed.itemName || '生活費').trim();
-        const cleanMemo = [parsed.storeName, parsed.memo].filter(Boolean).join(' / ') || 'レシート読取';
-
-        pendingReceiptData = {
-          date: cleanDate,
-          time: cleanTime,
-          categoryKey: validCat,
-          itemName: cleanItem,
-          amount: cleanAmount,
-          memo: cleanMemo
-        };
-
-        statusBadge.textContent = '✓ 読み取り完了';
-        statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900';
-        storeLabel.textContent = parsed.storeName || '';
-        summaryEl.textContent = `${cleanDate} ${cleanTime} ｜ ${catMeta.label}「${cleanItem}」：${formatYen(cleanAmount)}（${cleanMemo}）`;
+        const catMeta = getCategoryMeta(parsed.categoryKey);
+        badge.textContent = '✓ 解析完了';
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900';
+        storeLabel.textContent = `${parsed.storeName}（${parsed.date} ${parsed.time}）`;
+        summaryEl.innerHTML = `
+          カテゴリ：<strong>${catMeta.label}</strong> ／ 項目：<strong>${parsed.itemName}</strong> ／
+          合計金額：<strong class="text-sm text-stone-950">${formatYen(parsed.amount)}</strong><br/>
+          <span class="text-stone-500">メモ：${parsed.memo}</span>
+        `;
         actionsEl.classList.remove('hidden');
       } catch (err) {
-        statusBadge.textContent = '読み取り失敗';
-        statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-900';
-        summaryEl.textContent = `レシートの解析に失敗しました（${err.message || '画像を確認して再試行してください'}）。手入力フォームから直接記入もできます。`;
+        console.warn('レシートAI解析エラー:', err);
+        lastParsedReceipt = {
+          date: getTodayDateString(),
+          time: getCurrentTimeString(),
+          storeName: '画像添付',
+          categoryKey: 'free_and_social',
+          itemName: '自由費',
+          amount: 0,
+          memo: 'レシート画像添付（金額を手入力してください）'
+        };
+        badge.textContent = '手動確認モード';
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-stone-200 text-stone-800';
+        summaryEl.textContent = '画像を読み込みました。「フォームに反映して微調整」から金額を入力して記入してください。';
+        actionsEl.classList.remove('hidden');
       }
     }
 
     document.getElementById('receipt-camera-input').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) handleReceiptFileSelected(file);
-      e.target.value = '';
+      if (e.target.files && e.target.files[0]) {
+        handleReceiptFileSelected(e.target.files[0]);
+        e.target.value = '';
+      }
     });
 
     document.getElementById('receipt-file-input').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) handleReceiptFileSelected(file);
-      e.target.value = '';
+      if (e.target.files && e.target.files[0]) {
+        handleReceiptFileSelected(e.target.files[0]);
+        e.target.value = '';
+      }
     });
 
     document.getElementById('close-receipt-panel-btn').addEventListener('click', () => {
       document.getElementById('receipt-ai-panel').classList.add('hidden');
-      pendingReceiptData = null;
     });
 
     document.getElementById('apply-receipt-to-form-btn').addEventListener('click', () => {
-      if (!pendingReceiptData) return;
-      entryDateInput.value = pendingReceiptData.date;
-      entryTimeInput.value = pendingReceiptData.time;
-      document.getElementById('entry-category').value = pendingReceiptData.categoryKey;
-      document.getElementById('entry-item-name').value = pendingReceiptData.itemName;
-      document.getElementById('entry-amount').value = String(pendingReceiptData.amount);
-      document.getElementById('entry-memo').value = pendingReceiptData.memo;
-      showToast('読み取り内容をフォームに反映しました');
+      if (!lastParsedReceipt) return;
+      document.getElementById('entry-date').value = lastParsedReceipt.date;
+      document.getElementById('entry-time').value = lastParsedReceipt.time || getCurrentTimeString();
+      document.getElementById('entry-category').value = lastParsedReceipt.categoryKey;
+      document.getElementById('entry-item-name').value = lastParsedReceipt.itemName;
+      document.getElementById('entry-amount').value = lastParsedReceipt.amount > 0 ? String(lastParsedReceipt.amount) : '';
+      document.getElementById('entry-memo').value = lastParsedReceipt.memo;
+      document.getElementById('entry-amount').focus();
+      showToast('解析内容をフォームに反映しました');
     });
 
     document.getElementById('direct-add-receipt-btn').addEventListener('click', () => {
-      if (!pendingReceiptData) return;
+      if (!lastParsedReceipt) return;
+      if (lastParsedReceipt.amount <= 0) {
+        document.getElementById('apply-receipt-to-form-btn').click();
+        showToast('金額が0円のためフォームで金額を入力してください');
+        return;
+      }
       addLedgerEntry({
-        date: pendingReceiptData.date,
-        time: pendingReceiptData.time,
-        categoryKey: pendingReceiptData.categoryKey,
-        itemName: pendingReceiptData.itemName,
-        amount: pendingReceiptData.amount,
-        memo: pendingReceiptData.memo,
+        date: lastParsedReceipt.date,
+        time: lastParsedReceipt.time || getCurrentTimeString(),
+        categoryKey: lastParsedReceipt.categoryKey,
+        itemName: lastParsedReceipt.itemName,
+        amount: lastParsedReceipt.amount,
+        memo: lastParsedReceipt.memo,
         source: 'レシートAI'
       });
       document.getElementById('receipt-ai-panel').classList.add('hidden');
-      showToast(`レシートから「${pendingReceiptData.itemName}」${formatYen(pendingReceiptData.amount)} を記入しました`);
-      pendingReceiptData = null;
+      showToast(`レシート内容（${formatYen(lastParsedReceipt.amount)}）を家計簿に記入しました`);
     });
 
-    /**
-     * Googleスプレッドシート連携＆TSVコピー
-     */
-    function updateSheetsStatusIndicator() {
-      const dot = document.getElementById('sheets-status-dot');
-      if (!dot) return;
-      if (state.gasWebAppUrl && state.gasWebAppUrl.startsWith('https://')) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-stone-400';
-      }
+    // =========================================================================
+    // タイムライン（曜日別ルーティン・1分単位・時間帯カラーグラデーション）
+    // =========================================================================
+    const WEEKDAYS_META = [
+      { key: 'mon', short: '月', full: '月曜日', isWeekend: false },
+      { key: 'tue', short: '火', full: '火曜日', isWeekend: false },
+      { key: 'wed', short: '水', full: '水曜日', isWeekend: false },
+      { key: 'thu', short: '木', full: '木曜日', isWeekend: false },
+      { key: 'fri', short: '金', full: '金曜日', isWeekend: false },
+      { key: 'sat', short: '土', full: '土曜日', isWeekend: true },
+      { key: 'sun', short: '日', full: '日曜日', isWeekend: true }
+    ];
+
+    const REPEAT_RULE_LABELS = {
+      weekly: '毎週この曜日',
+      weekdays: '毎週 平日',
+      daily: '毎日',
+      once: 'スポット'
+    };
+
+    const TIME_COLOR_ANCHORS = [
+      { min: 0,    rgb: [216, 180, 254], text: '#3b0764', border: 'rgba(192, 132, 252, 0.7)' },
+      { min: 180,  rgb: [219, 234, 254], text: '#1e3a8a', border: 'rgba(147, 197, 253, 0.8)' },
+      { min: 360,  rgb: [125, 211, 252], text: '#082f49', border: 'rgba(56, 189, 248, 0.75)' },
+      { min: 540,  rgb: [110, 231, 183], text: '#064e3b', border: 'rgba(52, 211, 153, 0.75)' },
+      { min: 720,  rgb: [253, 224, 71],  text: '#422006', border: 'rgba(250, 204, 21, 0.8)' },
+      { min: 900,  rgb: [253, 164, 175], text: '#4c0519', border: 'rgba(251, 113, 133, 0.75)' },
+      { min: 1080, rgb: [253, 186, 116], text: '#431407', border: 'rgba(251, 146, 60, 0.75)' },
+      { min: 1260, rgb: [147, 197, 253], text: '#172554', border: 'rgba(96, 165, 250, 0.75)' },
+      { min: 1440, rgb: [216, 180, 254], text: '#3b0764', border: 'rgba(192, 132, 252, 0.7)' }
+    ];
+
+    function timeStringToMinutes(timeStr) {
+      if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return 0;
+      const [h, m] = timeStr.split(':').map(Number);
+      return (h * 60) + m;
     }
 
-    const sheetsModal = document.getElementById('sheets-modal');
-    const gasUrlInput = document.getElementById('gas-url-input');
+    function getTimelineGradientStyle(timeStr) {
+      const mins = Math.max(0, Math.min(1440, timeStringToMinutes(timeStr)));
+      let prev = TIME_COLOR_ANCHORS[0];
+      let next = TIME_COLOR_ANCHORS[TIME_COLOR_ANCHORS.length - 1];
 
-    document.getElementById('open-sheets-config-btn').addEventListener('click', () => {
-      gasUrlInput.value = state.gasWebAppUrl || '';
-      sheetsModal.classList.remove('hidden');
-      sheetsModal.classList.add('flex');
-    });
-
-    function closeSheetsModal() {
-      sheetsModal.classList.add('hidden');
-      sheetsModal.classList.remove('flex');
-    }
-
-    document.getElementById('close-sheets-modal-btn').addEventListener('click', closeSheetsModal);
-    document.getElementById('cancel-sheets-modal-btn').addEventListener('click', closeSheetsModal);
-
-    document.getElementById('copy-gas-code-btn').addEventListener('click', () => {
-      const codeText = document.getElementById('gas-sample-code').textContent;
-      copyTextToClipboard(codeText);
-      showToast('Apps Scriptコードをコピーしました');
-    });
-
-    document.getElementById('save-gas-url-btn').addEventListener('click', () => {
-      state.gasWebAppUrl = gasUrlInput.value.trim();
-      updateSheetsStatusIndicator();
-      saveState();
-      closeSheetsModal();
-      showToast(state.gasWebAppUrl ? 'スプレッドシート連携URLを保存しました' : '連携URLをクリアしました');
-    });
-
-    function copyTextToClipboard(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-      } catch (e) {
-        // ignore
-      }
-      document.body.removeChild(ta);
-    }
-
-    document.getElementById('sync-sheets-btn').addEventListener('click', async () => {
-      const monthKey = state.selectedMonth;
-      const entries = getMonthEntries(monthKey);
-      const m = computeMetrics();
-
-      if (state.gasWebAppUrl && state.gasWebAppUrl.startsWith('https://')) {
-        const unsynced = entries.filter((e) => !e.synced);
-        const targetRows = (unsynced.length > 0 ? unsynced : entries).map((e) => ({
-          date: e.date,
-          time: e.time || '',
-          category: getCategoryMeta(e.categoryKey).label,
-          itemName: e.itemName,
-          amount: e.amount,
-          memo: e.memo,
-          source: e.source
-        }));
-
-        let actualPayroll = 0;
-        let actualExpense = 0;
-        entries.forEach((e) => {
-          if (getCategoryMeta(e.categoryKey).isDeduction) actualPayroll += e.amount;
-          else actualExpense += e.amount;
-        });
-        const effPayroll = actualPayroll > 0 ? actualPayroll : m.payrollTotal;
-        const actualNet = m.totalGross - effPayroll;
-        const realSavings = actualNet - actualExpense;
-
-        try {
-          await fetch(state.gasWebAppUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              month: monthKey,
-              entries: targetRows,
-              summary: {
-                baseSalary: m.baseSalary,
-                commuteAllowance: m.commuteAllowance,
-                grossIncome: m.totalGross,
-                actualPayroll: effPayroll,
-                actualNet,
-                actualExpense,
-                realSavings
-              }
-            })
-          });
-
-          entries.forEach((e) => {
-            e.synced = true;
-          });
-          saveState();
-          renderLedgerView();
-          showToast(`スプレッドシートへ ${targetRows.length}件 送信しました！`);
-        } catch (err) {
-          showToast('スプレッドシートへの送信に失敗しました');
+      for (let i = 0; i < TIME_COLOR_ANCHORS.length - 1; i++) {
+        if (mins >= TIME_COLOR_ANCHORS[i].min && mins <= TIME_COLOR_ANCHORS[i + 1].min) {
+          prev = TIME_COLOR_ANCHORS[i];
+          next = TIME_COLOR_ANCHORS[i + 1];
+          break;
         }
-      } else {
-        const header = ['対象月', '日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法'].join('\t');
-        const rows = entries.map((e) =>
-          [
-            monthKey,
-            e.date,
-            e.time || '',
-            getCategoryMeta(e.categoryKey).label,
-            e.itemName,
-            e.amount,
-            e.memo,
-            e.source
-          ].join('\t')
-        );
-        copyTextToClipboard([header, ...rows].join('\n'));
-        showToast('スプレッドシート貼付用データ（TSV）をコピーしました！A1セルに貼り付けてください');
       }
+
+      const span = Math.max(1, next.min - prev.min);
+      const t = (mins - prev.min) / span;
+      const mix = (a, b) => Math.round(a + (b - a) * t);
+
+      const r = mix(prev.rgb[0], next.rgb[0]);
+      const g = mix(prev.rgb[1], next.rgb[1]);
+      const b = mix(prev.rgb[2], next.rgb[2]);
+
+      const distToNearestAnchor = Math.min(mins - prev.min, next.min - mins);
+      const fadeRatio = Math.min(1, distToNearestAnchor / 90);
+      const bgAlpha = (0.78 - fadeRatio * 0.34).toFixed(2);
+      const textColor = t < 0.5 ? prev.text : next.text;
+      const borderColor = t < 0.5 ? prev.border : next.border;
+
+      return {
+        bgRgba: `rgba(${r}, ${g}, ${b}, ${bgAlpha})`,
+        solidRgb: `rgb(${r}, ${g}, ${b})`,
+        textColor,
+        borderColor
+      };
+    }
+
+    function getTodayWeekdayKey() {
+      const keys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+      return keys[new Date().getDay()] || 'mon';
+    }
+
+    function updateTimelineNowStatus() {
+      const statusEl = document.getElementById('timeline-now-status');
+      if (!statusEl) return;
+
+      const todayKey = getTodayWeekdayKey();
+      const nowMins = timeStringToMinutes(getCurrentTimeString());
+      const todayList = [...(state.timelineByWeekday[todayKey] || [])].sort(
+        (a, b) => timeStringToMinutes(a.startTime) - timeStringToMinutes(b.startTime)
+      );
+
+      if (todayList.length === 0) {
+        statusEl.textContent = '本日のタイムライン未登録';
+        return;
+      }
+
+      const activeItem = todayList.find((item) => {
+        const s = timeStringToMinutes(item.startTime);
+        const e = item.endTime ? timeStringToMinutes(item.endTime) : s + 30;
+        return nowMins >= s && nowMins < e;
+      });
+
+      if (activeItem) {
+        statusEl.textContent = `進行中：${activeItem.startTime} ${activeItem.title}`;
+        return;
+      }
+
+      const nextItem = todayList.find((item) => timeStringToMinutes(item.startTime) > nowMins);
+      if (nextItem) {
+        statusEl.textContent = `次の予定：${nextItem.startTime} ${nextItem.title}`;
+      } else {
+        statusEl.textContent = '本日のルーティン終了';
+      }
+    }
+
+    function renderTimelineView() {
+      const tabsContainer = document.getElementById('timeline-weekday-tabs');
+      if (!tabsContainer) return;
+      tabsContainer.innerHTML = '';
+
+      const todayKey = getTodayWeekdayKey();
+      const selectedDayMeta = WEEKDAYS_META.find((w) => w.key === state.selectedWeekday) || WEEKDAYS_META[0];
+
+      WEEKDAYS_META.forEach((w) => {
+        const isSelected = w.key === state.selectedWeekday;
+        const isToday = w.key === todayKey;
+        const count = (state.timelineByWeekday[w.key] || []).length;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `py-2 px-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+          isSelected
+            ? 'bg-white text-stone-900 shadow-xs ring-1 ring-stone-300'
+            : w.key === 'sun'
+            ? 'text-rose-700 hover:bg-white/60'
+            : w.key === 'sat'
+            ? 'text-blue-700 hover:bg-white/60'
+            : 'text-stone-600 hover:bg-white/60'
+        }`;
+
+        btn.innerHTML = `
+          <span class="flex items-center gap-1">
+            <span>${w.short}</span>
+            ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-teal-600" title="今日"></span>' : ''}
+          </span>
+          <span class="text-[10px] font-normal text-stone-400 tabular-nums">${count}件</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          state.selectedWeekday = w.key;
+          saveState();
+          renderTimelineView();
+        });
+        tabsContainer.appendChild(btn);
+      });
+
+      document.getElementById('tl-form-heading').textContent = `${selectedDayMeta.full}のルーティンを追加する（1分単位）`;
+      document.getElementById('tl-list-title').textContent = `${selectedDayMeta.full}のタイムライン`;
+
+      const items = [...(state.timelineByWeekday[state.selectedWeekday] || [])].sort(
+        (a, b) => timeStringToMinutes(a.startTime) - timeStringToMinutes(b.startTime)
+      );
+      document.getElementById('tl-count-badge').textContent = `${items.length}件`;
+
+      const listContainer = document.getElementById('timeline-items-list');
+      listContainer.innerHTML = '';
+
+      if (items.length === 0) {
+        listContainer.innerHTML = `
+          <div class="py-10 text-center space-y-2 border border-dashed border-stone-200 rounded-2xl">
+            <p class="text-sm font-semibold text-stone-500">${selectedDayMeta.full}のタイムラインはまだ登録されていません</p>
+            <p class="text-xs text-stone-400">上のフォームから1分単位でルーティンを追加するか、他曜日からコピーできます</p>
+          </div>
+        `;
+        updateTimelineNowStatus();
+        return;
+      }
+
+      const isTodaySelected = state.selectedWeekday === todayKey;
+      const nowMins = timeStringToMinutes(getCurrentTimeString());
+      let nowMarkerInserted = false;
+
+      items.forEach((item) => {
+        const startMins = timeStringToMinutes(item.startTime);
+        const endMins = item.endTime ? timeStringToMinutes(item.endTime) : startMins + 30;
+        const isCurrentSlot = isTodaySelected && nowMins >= startMins && nowMins < endMins;
+
+        if (isTodaySelected && !nowMarkerInserted && startMins > nowMins) {
+          const nowLine = document.createElement('div');
+          nowLine.className = 'flex items-center gap-2 py-1';
+          nowLine.innerHTML = `
+            <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold tabular-nums shrink-0">
+              現在 ${getCurrentTimeString()}
+            </span>
+            <div class="h-0.5 flex-1 bg-rose-500/70 rounded-full"></div>
+          `;
+          listContainer.appendChild(nowLine);
+          nowMarkerInserted = true;
+        }
+
+        const styleObj = getTimelineGradientStyle(item.startTime);
+        const card = document.createElement('div');
+        card.className = `rounded-xl p-3.5 border transition-all flex items-center justify-between gap-3 animate-fade-in ${
+          isCurrentSlot ? 'ring-2 ring-stone-900 shadow-sm' : ''
+        } ${item.done ? 'opacity-65' : ''}`;
+        card.style.backgroundColor = styleObj.bgRgba;
+        card.style.borderColor = styleObj.borderColor;
+        card.style.color = styleObj.textColor;
+
+        const timeRangeText = item.endTime ? `${item.startTime} 〜 ${item.endTime}` : `${item.startTime} 〜`;
+        const repeatLabel = REPEAT_RULE_LABELS[item.repeatRule] || '毎週この曜日';
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3 min-w-0 flex-1">
+            <input
+              type="checkbox"
+              ${item.done ? 'checked' : ''}
+              data-tl-check="${item.id}"
+              class="mt-1 w-4 h-4 rounded accent-stone-900 cursor-pointer shrink-0"
+              title="完了チェック"
+            />
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs sm:text-sm font-extrabold tabular-nums px-2 py-0.5 rounded-md bg-white/80 text-stone-900 shadow-2xs">
+                  ${timeRangeText}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/65 text-stone-800">
+                  🔁 ${repeatLabel}
+                </span>
+                ${isCurrentSlot ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-stone-900 text-amber-200">● いまこの時間帯</span>' : ''}
+              </div>
+              <div class="text-sm sm:text-base font-extrabold mt-1 ${item.done ? 'line-through' : ''}">
+                ${item.title}
+              </div>
+              ${item.memo ? `<p class="text-xs opacity-85 mt-0.5">${item.memo}</p>` : ''}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-tl-del="${item.id}"
+            title="削除"
+            class="p-1.5 rounded-lg bg-white/50 hover:bg-white/90 text-stone-700 hover:text-rose-700 transition-colors cursor-pointer shrink-0"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        `;
+
+        card.querySelector('[data-tl-check]').addEventListener('change', (e) => {
+          item.done = e.target.checked;
+          saveState();
+          renderTimelineView();
+        });
+
+        card.querySelector('[data-tl-del]').addEventListener('click', () => {
+          state.timelineByWeekday[state.selectedWeekday] = (state.timelineByWeekday[state.selectedWeekday] || []).filter(
+            (x) => x.id !== item.id
+          );
+          saveState();
+          renderTimelineView();
+          showToast('タイムラインの予定を削除しました');
+        });
+
+        listContainer.appendChild(card);
+      });
+
+      updateTimelineNowStatus();
+    }
+
+    document.getElementById('tl-set-now-btn').addEventListener('click', () => {
+      document.getElementById('tl-start-time').value = getCurrentTimeString();
     });
 
-    /**
-     * 4段階リセット機能（過去1時間以内・今日追加分・今月のみ・すべて0）
-     */
-    document.getElementById('reset-btn').addEventListener('click', () => {
-      closeHeaderMenu();
-      const monthKey = state.selectedMonth;
+    document.getElementById('timeline-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const startTime = document.getElementById('tl-start-time').value;
+      const endTime = document.getElementById('tl-end-time').value;
+      const repeatRule = document.getElementById('tl-repeat-rule').value;
+      const title = document.getElementById('tl-title').value.trim();
+      const memo = document.getElementById('tl-memo').value.trim();
+
+      if (!startTime || !title) return;
+
+      const targetDays =
+        repeatRule === 'daily'
+          ? ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+          : repeatRule === 'weekdays'
+          ? ['mon', 'tue', 'wed', 'thu', 'fri']
+          : [state.selectedWeekday];
+
+      targetDays.forEach((dayKey, idx) => {
+        if (!state.timelineByWeekday[dayKey]) state.timelineByWeekday[dayKey] = [];
+        state.timelineByWeekday[dayKey].push({
+          id: `tl_${dayKey}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          startTime,
+          endTime: endTime || '',
+          repeatRule,
+          title,
+          memo,
+          done: false
+        });
+      });
+
+      document.getElementById('tl-title').value = '';
+      document.getElementById('tl-memo').value = '';
+      saveState();
+      renderTimelineView();
+      showToast(
+        targetDays.length > 1
+          ? `「${title}」（${startTime}）を${targetDays.length}曜日分に繰り返し登録しました`
+          : `「${title}」（${startTime}）を追加しました`
+      );
+    });
+
+    function copyCurrentTimelineToTargets(targetKeys, labelText) {
+      const sourceItems = state.timelineByWeekday[state.selectedWeekday] || [];
+      if (sourceItems.length === 0) {
+        showToast('コピー元のタイムラインが空です');
+        return;
+      }
       openConfirmDialog({
-        title: 'リセット範囲を選択',
-        message: 'どの範囲をリセットしますか？\n（※誤って消した場合でも右上の ↺ ボタンで1つ前に戻せます）',
+        title: 'タイムラインの繰り返し反映',
+        message: `現在表示中のタイムライン（${sourceItems.length}件）を「${labelText}」に上書き反映しますか？`,
         buttons: [
+          { label: 'キャンセル' },
           {
-            label: '⏱️ 過去1時間以内の操作をリセット',
-            className: 'w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-bold text-amber-950 bg-amber-50 border border-amber-300 hover:bg-amber-100 cursor-pointer',
+            label: '反映する',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-stone-900 hover:bg-stone-800 cursor-pointer',
             onClick: () => {
-              const cutoff = Date.now() - 3600 * 1000;
-              let removed = 0;
-              Object.keys(state.ledgerByMonth).forEach((mk) => {
-                const before = state.ledgerByMonth[mk].length;
-                state.ledgerByMonth[mk] = state.ledgerByMonth[mk].filter((e) => !e.createdAt || e.createdAt < cutoff);
-                removed += before - state.ledgerByMonth[mk].length;
+              targetKeys.forEach((tk) => {
+                state.timelineByWeekday[tk] = sourceItems.map((item, idx) => ({
+                  ...item,
+                  id: `tl_${tk}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+                  done: false
+                }));
               });
               saveState();
-              renderLedgerView();
-              showToast(removed > 0 ? `過去1時間以内の明細 ${removed}件 を取り消しました` : '過去1時間以内に追加された明細はありませんでした');
-            }
-          },
-          {
-            label: '📅 今日の追加分をリセット',
-            className: 'w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-bold text-teal-950 bg-teal-50 border border-teal-300 hover:bg-teal-100 cursor-pointer',
-            onClick: () => {
-              const todayStr = getTodayDateString();
-              const startOfToday = new Date();
-              startOfToday.setHours(0, 0, 0, 0);
-              const todayMs = startOfToday.getTime();
-              let removed = 0;
-              Object.keys(state.ledgerByMonth).forEach((mk) => {
-                const before = state.ledgerByMonth[mk].length;
-                state.ledgerByMonth[mk] = state.ledgerByMonth[mk].filter(
-                  (e) => e.date !== todayStr && (!e.createdAt || e.createdAt < todayMs)
-                );
-                removed += before - state.ledgerByMonth[mk].length;
-              });
-              saveState();
-              renderLedgerView();
-              showToast(removed > 0 ? `本日追加された明細 ${removed}件 をリセットしました` : '本日追加された明細はありませんでした');
-            }
-          },
-          {
-            label: `🗓️ 今月（${monthKey}）の明細だけ0にする`,
-            className: 'w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-bold text-stone-800 bg-stone-100 border border-stone-300 hover:bg-stone-200 cursor-pointer',
-            onClick: () => {
-              state.ledgerByMonth[monthKey] = [];
-              saveState();
-              renderLedgerView();
-              showToast(`${monthKey} の家計簿明細を0にリセットしました`);
-            }
-          },
-          {
-            label: '🗑️ すべて0にリセットする（全データ）',
-            className: 'w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
-            onClick: () => {
-              const keepTab = state.activeTab;
-              state = getZeroResetState();
-              state.activeTab = keepTab;
-              grossInput.value = 0;
-              grossSlider.value = 0;
-              commuteInput.value = 0;
-              commuteSlider.value = 0;
-              applyClockColor(state.clockColor);
-              applyAppTheme(state.appTheme);
-              updateBgSlideshow();
-              updateSheetsStatusIndicator();
-              renderQuickPresets();
-              syncLedgerFormOptions();
-              renderPlannerCategories();
-              updatePlannerSummary();
-              renderLedgerView();
               renderTimelineView();
-              renderDayScheduleView();
-              renderInventoryView();
-              saveState();
-              showToast('すべての数字とデータを0にリセットしました');
+              showToast(`${labelText}にタイムラインを反映しました`);
             }
-          },
-          { label: 'キャンセル' }
+          }
+        ]
+      });
+    }
+
+    document.getElementById('tl-copy-weekdays-btn').addEventListener('click', () => {
+      copyCurrentTimelineToTargets(['mon', 'tue', 'wed', 'thu', 'fri'], '平日（月〜金）');
+    });
+
+    document.getElementById('tl-copy-alldays-btn').addEventListener('click', () => {
+      copyCurrentTimelineToTargets(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], '全曜日（月〜日）');
+    });
+
+    document.getElementById('tl-copy-from-btn').addEventListener('click', () => {
+      const buttons = WEEKDAYS_META
+        .filter((w) => w.key !== state.selectedWeekday)
+        .map((w) => ({
+          label: `${w.short}曜日（${(state.timelineByWeekday[w.key] || []).length}件）`,
+          className: 'px-3 py-2 rounded-xl text-xs font-bold border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 cursor-pointer',
+          onClick: () => {
+            const src = state.timelineByWeekday[w.key] || [];
+            if (src.length === 0) {
+              showToast(`${w.full}の予定はありません`);
+              return;
+            }
+            state.timelineByWeekday[state.selectedWeekday] = src.map((item, idx) => ({
+              ...item,
+              id: `tl_${state.selectedWeekday}_${Date.now()}_${idx}`,
+              done: false
+            }));
+            saveState();
+            renderTimelineView();
+            showToast(`${w.full}からタイムラインをコピーしました`);
+          }
+        }));
+      buttons.push({ label: '閉じる' });
+
+      openConfirmDialog({
+        title: 'どの曜日からコピーしますか？',
+        message: '選択した曜日のタイムラインを現在の曜日にコピーします。',
+        buttons
+      });
+    });
+
+    document.getElementById('tl-reset-checks-btn').addEventListener('click', () => {
+      const list = state.timelineByWeekday[state.selectedWeekday] || [];
+      list.forEach((item) => {
+        item.done = false;
+      });
+      saveState();
+      renderTimelineView();
+      showToast('完了チェックをすべて解除しました');
+    });
+
+    document.getElementById('tl-clear-day-btn').addEventListener('click', () => {
+      const list = state.timelineByWeekday[state.selectedWeekday] || [];
+      if (list.length === 0) {
+        showToast('削除する予定がありません');
+        return;
+      }
+      openConfirmDialog({
+        title: 'この曜日のタイムラインを削除',
+        message: `表示中の曜日のタイムライン（${list.length}件）をすべて削除しますか？`,
+        buttons: [
+          { label: 'キャンセル' },
+          {
+            label: 'すべて削除する',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
+            onClick: () => {
+              state.timelineByWeekday[state.selectedWeekday] = [];
+              saveState();
+              renderTimelineView();
+              showToast('この曜日のタイムラインを削除しました');
+            }
+          }
         ]
       });
     });
 
-    /**
-     * 保存・読込・CSV出力モーダル制御
-     */
+    // =========================================================================
+    // スケジュール（1日ごとの予定管理＆Googleカレンダー連携）
+    // =========================================================================
+    let showAllDaySchedules = false;
+
+    const DAY_SCHED_CATEGORIES = {
+      outing: { label: 'お出かけ・遊び', badge: 'bg-amber-100 text-amber-900 border-amber-200' },
+      work: { label: '仕事・シフト・締切', badge: 'bg-blue-100 text-blue-900 border-blue-200' },
+      anniversary: { label: '記念日・イベント', badge: 'bg-rose-100 text-rose-900 border-rose-200' },
+      errand: { label: '手続き・通院・用事', badge: 'bg-emerald-100 text-emerald-900 border-emerald-200' },
+      other: { label: 'その他', badge: 'bg-stone-100 text-stone-800 border-stone-200' }
+    };
+
+    function addDaysToYmd(ymdStr, daysToAdd) {
+      const [y, m, d] = ymdStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + daysToAdd);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatYmdCompact(ymdStr) {
+      return ymdStr.replace(/-/g, '');
+    }
+
+    function getJapaneseWeekdayLabel(ymdStr) {
+      const [y, m, d] = ymdStr.split('-').map(Number);
+      const names = ['日', '月', '火', '水', '木', '金', '土'];
+      const dt = new Date(y, m - 1, d);
+      return names[dt.getDay()] || '';
+    }
+
+    function buildGoogleCalendarUrl(item) {
+      const startCompact = formatYmdCompact(item.startDate);
+      const endInclusive = item.endDate && item.endDate >= item.startDate ? item.endDate : item.startDate;
+      const endExclusiveCompact = formatYmdCompact(addDaysToYmd(endInclusive, 1));
+      const catInfo = DAY_SCHED_CATEGORIES[item.category] || DAY_SCHED_CATEGORIES.other;
+      const detailsText = `[${catInfo.label}] ${item.memo || ''}`.trim();
+
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: item.title,
+        dates: `${startCompact}/${endExclusiveCompact}`,
+        details: detailsText,
+        location: item.location || ''
+      });
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    function renderDayScheduleView() {
+      const listContainer = document.getElementById('day-schedule-list');
+      const countBadge = document.getElementById('day-sched-count-badge');
+      const showAllBtn = document.getElementById('day-sched-show-all-btn');
+      if (!listContainer) return;
+
+      if (showAllBtn) {
+        showAllBtn.textContent = showAllDaySchedules ? '選択月のみ表示に戻す' : '全期間の予定を表示';
+        showAllBtn.classList.toggle('bg-stone-900', showAllDaySchedules);
+        showAllBtn.classList.toggle('text-white', showAllDaySchedules);
+      }
+
+      const filtered = state.daySchedules
+        .filter((item) => {
+          if (showAllDaySchedules) return true;
+          const targetMonth = state.selectedScheduleMonth;
+          return (
+            item.startDate.startsWith(targetMonth) ||
+            (item.endDate && item.endDate.startsWith(targetMonth))
+          );
+        })
+        .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+      countBadge.textContent = `${filtered.length}件`;
+      listContainer.innerHTML = '';
+
+      if (filtered.length === 0) {
+        listContainer.innerHTML = `
+          <div class="py-10 text-center space-y-2">
+            <p class="text-sm font-semibold text-stone-500">登録された1日スケジュールがありません</p>
+            <p class="text-xs text-stone-400">上のフォームから日付・タイトルを入力して登録すると、Googleカレンダーへワンタップで反映できます</p>
+          </div>
+        `;
+        return;
+      }
+
+      const todayStr = getTodayDateString();
+
+      filtered.forEach((item) => {
+        const catMeta = DAY_SCHED_CATEGORIES[item.category] || DAY_SCHED_CATEGORIES.other;
+        const wkStart = getJapaneseWeekdayLabel(item.startDate);
+        const dateLabel =
+          item.endDate && item.endDate > item.startDate
+            ? `${item.startDate}（${wkStart}） 〜 ${item.endDate}（${getJapaneseWeekdayLabel(item.endDate)}）`
+            : `${item.startDate}（${wkStart}）`;
+        const isToday = item.startDate <= todayStr && (item.endDate || item.startDate) >= todayStr;
+
+        const row = document.createElement('div');
+        row.className = 'py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in';
+
+        row.innerHTML = `
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs sm:text-sm font-extrabold tabular-nums text-stone-900">${dateLabel}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${catMeta.badge}">${catMeta.label}</span>
+              ${isToday ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-700 text-white">今日</span>' : ''}
+              ${item.syncedGcal ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">Google連携済</span>' : ''}
+            </div>
+            <div class="text-sm sm:text-base font-bold text-stone-900">${item.title}</div>
+            ${
+              item.location || item.memo
+                ? `<div class="text-xs text-stone-500 flex flex-wrap gap-x-3 gap-y-0.5">
+                    ${item.location ? `<span>📍 ${item.location}</span>` : ''}
+                    ${item.memo ? `<span>📝 ${item.memo}</span>` : ''}
+                  </div>`
+                : ''
+            }
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              type="button"
+              data-gcal-sync="${item.id}"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200 hover:bg-blue-100 transition-colors cursor-pointer"
+            >
+              <span>📅 Googleカレンダーに反映 ↗</span>
+            </button>
+            <button
+              type="button"
+              data-ds-del="${item.id}"
+              title="削除"
+              class="p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        `;
+
+        row.querySelector('[data-gcal-sync]').addEventListener('click', () => {
+          const url = buildGoogleCalendarUrl(item);
+          item.syncedGcal = true;
+          saveState();
+          renderDayScheduleView();
+          window.open(url, '_blank', 'noopener,noreferrer');
+          showToast('Googleカレンダーの登録画面を開きました');
+        });
+
+        row.querySelector('[data-ds-del]').addEventListener('click', () => {
+          state.daySchedules = state.daySchedules.filter((x) => x.id !== item.id);
+          saveState();
+          renderDayScheduleView();
+          showToast('スケジュールを削除しました');
+        });
+
+        listContainer.appendChild(row);
+      });
+    }
+
+    const daySchedMonthPicker = document.getElementById('day-sched-month-picker');
+    daySchedMonthPicker.value = state.selectedScheduleMonth;
+    document.getElementById('ds-start-date').value = getTodayDateString();
+
+    daySchedMonthPicker.addEventListener('change', () => {
+      if (daySchedMonthPicker.value) {
+        state.selectedScheduleMonth = daySchedMonthPicker.value;
+        showAllDaySchedules = false;
+        saveState();
+        renderDayScheduleView();
+      }
+    });
+
+    document.getElementById('day-sched-show-all-btn').addEventListener('click', () => {
+      showAllDaySchedules = !showAllDaySchedules;
+      renderDayScheduleView();
+    });
+
+    document.getElementById('day-schedule-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const startDate = document.getElementById('ds-start-date').value;
+      const endDate = document.getElementById('ds-end-date').value;
+      const category = document.getElementById('ds-category').value;
+      const title = document.getElementById('ds-title').value.trim();
+      const location = document.getElementById('ds-location').value.trim();
+      const memo = document.getElementById('ds-memo').value.trim();
+
+      if (!startDate || !title) return;
+
+      state.daySchedules.push({
+        id: `ds_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        startDate,
+        endDate: endDate && endDate >= startDate ? endDate : '',
+        category,
+        title,
+        location,
+        memo,
+        syncedGcal: false
+      });
+
+      state.selectedScheduleMonth = startDate.slice(0, 7);
+      daySchedMonthPicker.value = state.selectedScheduleMonth;
+      document.getElementById('ds-title').value = '';
+      document.getElementById('ds-location').value = '';
+      document.getElementById('ds-memo').value = '';
+      document.getElementById('ds-end-date').value = '';
+
+      saveState();
+      renderDayScheduleView();
+      showToast(`「${title}」（${startDate}）をスケジュールに登録しました`);
+    });
+
+    document.getElementById('export-gcal-ics-btn').addEventListener('click', () => {
+      if (state.daySchedules.length === 0) {
+        showToast('出力するスケジュールがありません');
+        return;
+      }
+
+      const escapeIcs = (str) =>
+        (str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//BudgetLifePlanner//JP',
+        'CALSCALE:GREGORIAN'
+      ];
+
+      state.daySchedules.forEach((item) => {
+        const dtStart = formatYmdCompact(item.startDate);
+        const endInclusive = item.endDate && item.endDate >= item.startDate ? item.endDate : item.startDate;
+        const dtEnd = formatYmdCompact(addDaysToYmd(endInclusive, 1));
+        const catInfo = DAY_SCHED_CATEGORIES[item.category] || DAY_SCHED_CATEGORIES.other;
+
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:${item.id}@budget-life-planner`,
+          `DTSTART;VALUE=DATE:${dtStart}`,
+          `DTEND;VALUE=DATE:${dtEnd}`,
+          `SUMMARY:${escapeIcs(item.title)}`,
+          `DESCRIPTION:${escapeIcs(`[${catInfo.label}] ${item.memo || ''}`.trim())}`,
+          `LOCATION:${escapeIcs(item.location || '')}`,
+          'END:VEVENT'
+        );
+      });
+
+      lines.push('END:VCALENDAR');
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `google_calendar_schedule_${getTodayDateString()}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Googleカレンダー用（.ics）ファイル（${state.daySchedules.length}件）を出力しました`);
+    });
+
+    // =========================================================================
+    // 在庫リスト（日用品・食材ストック管理）
+    // =========================================================================
+    let filterLowInventoryOnly = false;
+
+    function renderInventoryView() {
+      const listContainer = document.getElementById('inventory-list-container');
+      const lowBadge = document.getElementById('inventory-low-badge');
+      const totalBadge = document.getElementById('inventory-total-badge');
+      const filterBtn = document.getElementById('inventory-filter-low-btn');
+      if (!listContainer) return;
+
+      const lowItems = state.inventoryItems.filter((item) => item.qty <= item.minQty);
+      lowBadge.textContent = `要補充：${lowItems.length}件`;
+      totalBadge.textContent = `${state.inventoryItems.length}品目`;
+
+      filterBtn.textContent = filterLowInventoryOnly ? 'すべて表示に戻す' : '要補充のみ表示';
+      filterBtn.classList.toggle('bg-rose-700', filterLowInventoryOnly);
+      filterBtn.classList.toggle('text-white', filterLowInventoryOnly);
+
+      const visibleItems = filterLowInventoryOnly ? lowItems : state.inventoryItems;
+      listContainer.innerHTML = '';
+
+      if (visibleItems.length === 0) {
+        listContainer.innerHTML = `
+          <div class="py-10 text-center space-y-2">
+            <p class="text-sm font-semibold text-stone-500">
+              ${filterLowInventoryOnly ? '現在、要補充の在庫アイテムはありません' : 'まだ在庫アイテムが登録されていません'}
+            </p>
+            <p class="text-xs text-stone-400">上のフォームから日用品や食材のストック数を登録して管理できます</p>
+          </div>
+        `;
+        return;
+      }
+
+      visibleItems.forEach((item) => {
+        const isLow = item.qty <= item.minQty;
+        const row = document.createElement('div');
+        row.className = `py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in ${
+          isLow ? 'bg-rose-50/40 -mx-2 px-2 rounded-xl' : ''
+        }`;
+
+        row.innerHTML = `
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-700">${item.category}</span>
+              <span class="text-sm sm:text-base font-bold text-stone-900">${item.name}</span>
+              ${
+                isLow
+                  ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white">要補充（目安 ${item.minQty}${item.unit}以下）</span>`
+                  : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">在庫OK</span>`
+              }
+            </div>
+            ${item.memo ? `<p class="text-xs text-stone-500">${item.memo}</p>` : ''}
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              type="button"
+              data-inv-minus="${item.id}"
+              class="w-8 h-8 rounded-xl border border-stone-300 bg-white text-stone-800 font-extrabold hover:bg-stone-100 active:scale-95 transition-all cursor-pointer"
+              title="1つ減らす"
+            >−</button>
+
+            <span class="min-w-16 text-center text-sm sm:text-base font-extrabold tabular-nums ${
+              isLow ? 'text-rose-700' : 'text-stone-900'
+            }">
+              ${item.qty}${item.unit}
+            </span>
+
+            <button
+              type="button"
+              data-inv-plus="${item.id}"
+              class="w-8 h-8 rounded-xl border border-stone-300 bg-white text-stone-800 font-extrabold hover:bg-stone-100 active:scale-95 transition-all cursor-pointer"
+              title="1つ増やす"
+            >＋</button>
+
+            <button
+              type="button"
+              data-inv-del="${item.id}"
+              title="削除"
+              class="ml-1 p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        `;
+
+        row.querySelector('[data-inv-minus]').addEventListener('click', () => {
+          item.qty = Math.max(0, item.qty - 1);
+          saveState();
+          renderInventoryView();
+        });
+
+        row.querySelector('[data-inv-plus]').addEventListener('click', () => {
+          item.qty += 1;
+          saveState();
+          renderInventoryView();
+        });
+
+        row.querySelector('[data-inv-del]').addEventListener('click', () => {
+          state.inventoryItems = state.inventoryItems.filter((x) => x.id !== item.id);
+          saveState();
+          renderInventoryView();
+          showToast(`「${item.name}」を在庫リストから削除しました`);
+        });
+
+        listContainer.appendChild(row);
+      });
+    }
+
+    document.getElementById('inventory-filter-low-btn').addEventListener('click', () => {
+      filterLowInventoryOnly = !filterLowInventoryOnly;
+      renderInventoryView();
+    });
+
+    document.getElementById('inventory-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const category = document.getElementById('inv-category').value;
+      const name = document.getElementById('inv-name').value.trim();
+      const qty = Math.max(0, Math.round(Number(document.getElementById('inv-qty').value) || 0));
+      const unit = document.getElementById('inv-unit').value.trim() || '個';
+      const minQty = Math.max(0, Math.round(Number(document.getElementById('inv-min-qty').value) ?? 1));
+      const memo = document.getElementById('inv-memo').value.trim();
+
+      if (!name) return;
+
+      state.inventoryItems.unshift({
+        id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        category,
+        name,
+        qty,
+        minQty,
+        unit,
+        memo
+      });
+
+      document.getElementById('inv-name').value = '';
+      document.getElementById('inv-qty').value = '1';
+      document.getElementById('inv-memo').value = '';
+      saveState();
+      renderInventoryView();
+      showToast(`「${name}」を在庫リストに登録しました`);
+    });
+
+    document.getElementById('copy-shopping-list-btn').addEventListener('click', async () => {
+      const lowItems = state.inventoryItems.filter((item) => item.qty <= item.minQty);
+      if (lowItems.length === 0) {
+        showToast('現在、要補充のアイテムはありません');
+        return;
+      }
+      const text = [
+        `【買い物・補充リスト（${getTodayDateString()}）】`,
+        ...lowItems.map((i) => `・${i.name}（現在 ${i.qty}${i.unit}${i.memo ? ` / ${i.memo}` : ''}）`)
+      ].join('\n');
+
+      try {
+        await copyTextToClipboard(text);
+        showToast(`要補充リスト（${lowItems.length}件）をコピーしました`);
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+    });
+
+    // =========================================================================
+    // モーダル制御（予算項目追加 & JSON/CSV保存読込 & リセット）
+    // =========================================================================
+    const addModal = document.getElementById('add-item-modal');
+    const newItemNameInput = document.getElementById('new-item-name');
+    const newItemAmountInput = document.getElementById('new-item-amount');
+
+    function openAddItemModal(cat) {
+      activeModalCategoryKey = cat.key;
+      document.getElementById('modal-title').textContent = `「${cat.number} ${cat.label}」に項目を追加`;
+      newItemNameInput.value = '';
+      newItemAmountInput.value = '3000';
+      addModal.classList.remove('hidden');
+      addModal.classList.add('flex');
+      setTimeout(() => newItemNameInput.focus(), 50);
+    }
+
+    function closeAddItemModal() {
+      addModal.classList.add('hidden');
+      addModal.classList.remove('flex');
+      activeModalCategoryKey = null;
+    }
+
+    document.getElementById('close-modal-btn').addEventListener('click', closeAddItemModal);
+    document.getElementById('cancel-modal-btn').addEventListener('click', closeAddItemModal);
+
+    document.getElementById('add-item-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!activeModalCategoryKey) return;
+      const label = newItemNameInput.value.trim();
+      const amount = Math.max(0, Number(newItemAmountInput.value) || 0);
+      if (!label) return;
+
+      const targetCat = state.categories.find((c) => c.key === activeModalCategoryKey);
+      if (targetCat) {
+        targetCat.open = true;
+        targetCat.fields.push({
+          key: `custom_${Date.now()}`,
+          label,
+          value: amount,
+          min: 0,
+          max: Math.max(50000, amount * 2),
+          step: 500,
+          custom: true
+        });
+        renderPlannerCategories();
+        updatePlannerSummary();
+        saveState();
+        showToast(`「${label}」を追加しました`);
+      }
+      closeAddItemModal();
+    });
+
     const ioModal = document.getElementById('io-modal');
     const jsonTextarea = document.getElementById('json-textarea');
 
@@ -5708,815 +6259,225 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `budget_life_backup_${getTodayDateString()}.json`;
+      a.download = `budget_ledger_${state.selectedMonth}.json`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('JSONバックアップを保存しました');
     });
 
     document.getElementById('export-csv-btn').addEventListener('click', () => {
-      const monthKey = state.selectedMonth;
-      const entries = getMonthEntries(monthKey);
+      const entries = getMonthEntries(state.selectedMonth);
       const header = ['対象月', '日付', '時刻', 'カテゴリ', '項目名', '金額', 'メモ', '記入方法'];
-      const lines = [
-        header.join(','),
-        ...entries.map((e) =>
-          [
-            monthKey,
-            e.date,
-            e.time || '',
-            `"${getCategoryMeta(e.categoryKey).label.replace(/"/g, '""')}"`,
-            `"${e.itemName.replace(/"/g, '""')}"`,
-            e.amount,
-            `"${(e.memo || '').replace(/"/g, '""')}"`,
-            `"${e.source.replace(/"/g, '""')}"`
-          ].join(',')
-        )
-      ];
-      const bom = '\uFEFF';
-      const blob = new Blob([bom + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const rows = entries.map((e) => {
+        const catMeta = getCategoryMeta(e.categoryKey);
+        return [
+          state.selectedMonth,
+          e.date,
+          e.time || '00:00',
+          catMeta.label,
+          `"${e.itemName.replace(/"/g, '""')}"`,
+          e.amount,
+          `"${(e.memo || '').replace(/"/g, '""')}"`,
+          e.source
+        ].join(',');
+      });
+      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `kakeibo_${monthKey}.csv`;
+      a.download = `kakeibo_${state.selectedMonth}.csv`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast(`${monthKey} のCSVを出力しました`);
+      showToast(`${state.selectedMonth} の家計簿CSVを出力しました`);
     });
 
     document.getElementById('upload-json-input').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
-        jsonTextarea.value = String(ev.target.result || '');
+      reader.onload = () => {
+        jsonTextarea.value = String(reader.result || '');
         showToast('ファイルを読み込みました。「JSONの内容を反映」を押してください');
       };
-      reader.readAsText(file);
-      e.target.value = '';
+      reader.readAsText(file, 'utf-8');
     });
 
     document.getElementById('apply-json-btn').addEventListener('click', () => {
       try {
         const parsed = JSON.parse(jsonTextarea.value);
-        const keepTab = state.activeTab;
         state = validateAndNormalizeState(parsed);
-        state.activeTab = keepTab;
         grossInput.value = state.grossIncome;
         grossSlider.max = Math.max(500000, state.grossIncome);
         grossSlider.value = state.grossIncome;
         commuteInput.value = state.commuteAllowance;
         commuteSlider.max = Math.max(50000, state.commuteAllowance);
         commuteSlider.value = state.commuteAllowance;
+        monthPicker.value = state.selectedMonth;
         applyClockColor(state.clockColor);
         applyAppTheme(state.appTheme);
         updateBgSlideshow();
         updateSheetsStatusIndicator();
-        monthPicker.value = state.selectedMonth;
-        syncDateInputWithSelectedMonth();
         renderQuickPresets();
-        syncLedgerFormOptions();
         renderPlannerCategories();
         updatePlannerSummary();
         renderLedgerView();
         renderTimelineView();
         renderDayScheduleView();
         renderInventoryView();
+        switchTab(state.activeTab);
         saveState();
         closeIoModal();
-        showToast('JSONデータを反映しました');
+        showToast('データを反映しました');
       } catch (err) {
         showToast('JSONの形式が正しくありません');
       }
     });
 
-    // =========================================================================
-    // VIEW 3: タイムライン（曜日別ルーティン・1分単位・時間帯カラー補間）
-    // =========================================================================
-    const WEEKDAY_DEFS = [
-      { key: 'mon', label: '月', full: '月曜日' },
-      { key: 'tue', label: '火', full: '火曜日' },
-      { key: 'wed', label: '水', full: '水曜日' },
-      { key: 'thu', label: '木', full: '木曜日' },
-      { key: 'fri', label: '金', full: '金曜日' },
-      { key: 'sat', label: '土', full: '土曜日' },
-      { key: 'sun', label: '日', full: '日曜日' }
-    ];
+    const grossInput = document.getElementById('gross-income-input');
+    const grossSlider = document.getElementById('gross-income-slider');
+    const commuteInput = document.getElementById('commute-allowance-input');
+    const commuteSlider = document.getElementById('commute-allowance-slider');
 
-    const TIME_COLOR_STOPS = [
-      { min: 0, rgb: [216, 180, 254] },    // 0:00 (24:00) 紫
-      { min: 180, rgb: [219, 234, 254] },  // 3:00 少し青
-      { min: 360, rgb: [125, 211, 252] },  // 6:00 さわやかな青
-      { min: 540, rgb: [110, 231, 183] },  // 9:00 さわやかな緑
-      { min: 720, rgb: [253, 224, 71] },   // 12:00 元気な黄色
-      { min: 900, rgb: [253, 164, 175] },  // 15:00 きれいな赤
-      { min: 1080, rgb: [253, 186, 116] }, // 18:00 寂しいオレンジ
-      { min: 1260, rgb: [147, 197, 253] }, // 21:00 夜に近い青
-      { min: 1440, rgb: [216, 180, 254] }  // 24:00 紫
-    ];
+    grossInput.value = state.grossIncome;
+    grossSlider.max = Math.max(500000, state.grossIncome);
+    grossSlider.value = state.grossIncome;
 
-    function timeStrToMinutes(timeStr) {
-      if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return 0;
-      const [h, m] = timeStr.split(':').map(Number);
-      return h * 60 + m;
-    }
+    commuteInput.value = state.commuteAllowance;
+    commuteSlider.max = Math.max(50000, state.commuteAllowance);
+    commuteSlider.value = state.commuteAllowance;
 
-    function getTimeGradientStyle(timeStr) {
-      const mins = Math.max(0, Math.min(1440, timeStrToMinutes(timeStr)));
-      let lower = TIME_COLOR_STOPS[0];
-      let upper = TIME_COLOR_STOPS[TIME_COLOR_STOPS.length - 1];
-
-      for (let i = 0; i < TIME_COLOR_STOPS.length - 1; i++) {
-        if (mins >= TIME_COLOR_STOPS[i].min && mins <= TIME_COLOR_STOPS[i + 1].min) {
-          lower = TIME_COLOR_STOPS[i];
-          upper = TIME_COLOR_STOPS[i + 1];
-          break;
-        }
-      }
-
-      const span = Math.max(1, upper.min - lower.min);
-      const t = (mins - lower.min) / span;
-      // 基準時刻（t=0 または t=1）に近いほど濃く、離れるほど淡く薄くなるように白へブレンド
-      const distFromAnchor = Math.min(t, 1 - t) * 2; // 0(基準時刻ぴったり) 〜 1(中間点)
-      const fadeToWhite = distFromAnchor * 0.42;
-
-      const r = Math.round((lower.rgb[0] + (upper.rgb[0] - lower.rgb[0]) * t) * (1 - fadeToWhite) + 255 * fadeToWhite);
-      const g = Math.round((lower.rgb[1] + (upper.rgb[1] - lower.rgb[1]) * t) * (1 - fadeToWhite) + 255 * fadeToWhite);
-      const b = Math.round((lower.rgb[2] + (upper.rgb[2] - lower.rgb[2]) * t) * (1 - fadeToWhite) + 255 * fadeToWhite);
-
-      const br = Math.max(0, r - 28);
-      const bg = Math.max(0, g - 28);
-      const bb = Math.max(0, b - 28);
-
-      return {
-        bgColor: `rgb(${r}, ${g}, ${b})`,
-        borderColor: `rgb(${br}, ${bg}, ${bb})`
-      };
-    }
-
-    function updateTimelineNowStatus() {
-      const statusEl = document.getElementById('timeline-now-status');
-      if (!statusEl) return;
-      const now = new Date();
-      const nowMins = now.getHours() * 60 + now.getMinutes();
-      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const list = (state.timelineByWeekday[state.selectedWeekday] || [])
-        .slice()
-        .sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
-
-      const active = list.find((item) => {
-        const s = timeStrToMinutes(item.startTime);
-        const e = item.endTime ? timeStrToMinutes(item.endTime) : s + 30;
-        return nowMins >= s && nowMins < e;
-      });
-
-      if (active) {
-        statusEl.textContent = `現在(${hhmm})進行中：${active.title}`;
-      } else {
-        const next = list.find((item) => timeStrToMinutes(item.startTime) > nowMins);
-        if (next) {
-          const diff = timeStrToMinutes(next.startTime) - nowMins;
-          statusEl.textContent = `現在(${hhmm}) ／ 次「${next.title}」まであと${diff}分`;
-        } else {
-          statusEl.textContent = `現在時刻 ${hhmm}`;
-        }
-      }
-    }
-
-    function renderTimelineView() {
-      const tabsEl = document.getElementById('timeline-weekday-tabs');
-      const listEl = document.getElementById('timeline-items-list');
-      const titleEl = document.getElementById('tl-list-title');
-      const countEl = document.getElementById('tl-count-badge');
-      if (!tabsEl || !listEl) return;
-
-      const weekdayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-      const todayKey = weekdayKeys[new Date().getDay()];
-
-      tabsEl.innerHTML = '';
-      WEEKDAY_DEFS.forEach((wd) => {
-        const isSelected = state.selectedWeekday === wd.key;
-        const isToday = wd.key === todayKey;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = isSelected
-          ? 'py-2 px-1 rounded-lg text-xs sm:text-sm font-extrabold bg-stone-900 text-white shadow-2xs cursor-pointer transition-all'
-          : 'py-2 px-1 rounded-lg text-xs sm:text-sm font-bold text-stone-700 hover:bg-white/80 cursor-pointer transition-all';
-        btn.textContent = isToday ? `${wd.label}(今日)` : wd.label;
-        btn.addEventListener('click', () => {
-          state.selectedWeekday = wd.key;
-          saveState();
-          renderTimelineView();
-        });
-        tabsEl.appendChild(btn);
-      });
-
-      const activeWd = WEEKDAY_DEFS.find((w) => w.key === state.selectedWeekday) || WEEKDAY_DEFS[0];
-      const items = (state.timelineByWeekday[state.selectedWeekday] || [])
-        .slice()
-        .sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
-
-      titleEl.textContent = `${activeWd.full}のタイムライン一覧`;
-      countEl.textContent = `${items.length}件`;
-      updateTimelineNowStatus();
-
-      listEl.innerHTML = '';
-      const now = new Date();
-      const nowMins = now.getHours() * 60 + now.getMinutes();
-      const nowStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      let nowMarkerInserted = false;
-
-      function createNowMarkerEl() {
-        const marker = document.createElement('div');
-        marker.className = 'flex items-center gap-2 py-1 select-none';
-        marker.innerHTML = `
-          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-extrabold tabular-nums shadow-2xs shrink-0">
-            ● いまこの時間帯（${nowStr}）
-          </span>
-          <div class="h-0.5 flex-1 bg-rose-500/70 rounded-full"></div>
-        `;
-        return marker;
-      }
-
-      if (items.length === 0) {
-        listEl.appendChild(createNowMarkerEl());
-        const empty = document.createElement('div');
-        empty.className = 'py-6 text-center text-xs text-stone-400';
-        empty.textContent = `${activeWd.full}のルーティンはまだ登録されていません。上のフォームから1分単位で追加できます。`;
-        listEl.appendChild(empty);
-        return;
-      }
-
-      const repeatLabels = {
-        weekly: '毎週',
-        weekdays: '平日',
-        daily: '毎日',
-        once: 'スポット'
-      };
-
-      items.forEach((item) => {
-        const startMins = timeStrToMinutes(item.startTime);
-        const endMins = item.endTime ? timeStrToMinutes(item.endTime) : startMins + 30;
-        const isCurrentSlot = nowMins >= startMins && nowMins < endMins;
-
-        if (!nowMarkerInserted && nowMins < startMins) {
-          listEl.appendChild(createNowMarkerEl());
-          nowMarkerInserted = true;
-        }
-
-        const style = getTimeGradientStyle(item.startTime);
-        const card = document.createElement('div');
-        card.className = `rounded-xl border-2 p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all ${
-          isCurrentSlot ? 'ring-2 ring-rose-600 shadow-sm' : ''
-        } ${item.done ? 'opacity-60' : ''}`;
-        card.style.backgroundColor = style.bgColor;
-        card.style.borderColor = style.borderColor;
-
-        const leftWrap = document.createElement('div');
-        leftWrap.className = 'flex items-start gap-2.5 min-w-0 flex-1';
-
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = Boolean(item.done);
-        checkbox.className = 'mt-1 w-4 h-4 rounded accent-stone-900 cursor-pointer shrink-0';
-        checkbox.addEventListener('change', () => {
-          item.done = checkbox.checked;
-          saveState();
-          renderTimelineView();
-        });
-
-        const textDiv = document.createElement('div');
-        textDiv.className = 'min-w-0 flex-1';
-        textDiv.innerHTML = `
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-xs sm:text-sm font-extrabold tabular-nums text-stone-950 bg-white/75 px-2 py-0.5 rounded-lg">
-              ${item.startTime}${item.endTime ? ` 〜 ${item.endTime}` : ''}
-            </span>
-            <span class="text-xs sm:text-sm font-bold text-stone-950 ${item.done ? 'line-through' : ''}">
-              ${item.title}
-            </span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/70 text-stone-800">
-              ${repeatLabels[item.repeatRule] || '毎週'}
-            </span>
-            ${isCurrentSlot ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white">● いまこの時間帯</span>' : ''}
-          </div>
-          ${item.memo ? `<p class="text-[11px] text-stone-800 mt-1 truncate">${item.memo}</p>` : ''}
-        `;
-
-        leftWrap.appendChild(checkbox);
-        leftWrap.appendChild(textDiv);
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.title = '削除';
-        delBtn.className = 'p-1.5 rounded-lg bg-white/70 text-stone-700 hover:text-rose-700 hover:bg-white transition-colors cursor-pointer shrink-0';
-        delBtn.textContent = '✕';
-        delBtn.addEventListener('click', () => {
-          state.timelineByWeekday[state.selectedWeekday] = state.timelineByWeekday[state.selectedWeekday].filter(
-            (x) => x.id !== item.id
-          );
-          saveState();
-          renderTimelineView();
-          showToast(`「${item.title}」を削除しました`);
-        });
-
-        card.appendChild(leftWrap);
-        card.appendChild(delBtn);
-        listEl.appendChild(card);
-
-        if (isCurrentSlot) {
-          nowMarkerInserted = true;
-        }
-      });
-
-      if (!nowMarkerInserted) {
-        listEl.appendChild(createNowMarkerEl());
-      }
-    }
-
-    document.getElementById('tl-set-now-btn').addEventListener('click', () => {
-      document.getElementById('tl-start-time').value = getCurrentTimeString();
+    let grossInputUndoCaptured = false;
+    grossInput.addEventListener('focus', () => {
+      grossInputUndoCaptured = false;
     });
 
-    document.getElementById('timeline-add-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const startTime = document.getElementById('tl-start-time').value;
-      const endTime = document.getElementById('tl-end-time').value;
-      const repeatRule = document.getElementById('tl-repeat-rule').value;
-      const title = document.getElementById('tl-title').value.trim();
-      const memo = document.getElementById('tl-memo').value.trim();
-      if (!startTime || !title) return;
+    grossInput.addEventListener('input', () => {
+      if (!grossInputUndoCaptured) {
+        pushUndoSnapshot();
+        grossInputUndoCaptured = true;
+      }
+      const val = Math.max(0, Number(grossInput.value) || 0);
+      state.grossIncome = val;
+      if (val > Number(grossSlider.max)) grossSlider.max = String(val);
+      grossSlider.value = String(val);
+      updatePlannerSummary();
+      saveState(false);
+    });
 
-      const targetDays =
-        repeatRule === 'daily'
-          ? ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-          : repeatRule === 'weekdays'
-          ? ['mon', 'tue', 'wed', 'thu', 'fri']
-          : [state.selectedWeekday];
+    attachSafeRangeBehavior(grossSlider, (val, isRevert) => {
+      state.grossIncome = val;
+      grossInput.value = String(val);
+      updatePlannerSummary();
+      if (!isRevert) {
+        saveState(false);
+      }
+    });
 
-      targetDays.forEach((wk) => {
-        if (!Array.isArray(state.timelineByWeekday[wk])) state.timelineByWeekday[wk] = [];
-        state.timelineByWeekday[wk].push({
-          id: `tl_${wk}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          startTime,
-          endTime,
-          repeatRule,
-          title,
-          memo,
-          done: false
-        });
-      });
+    let commuteInputUndoCaptured = false;
+    commuteInput.addEventListener('focus', () => {
+      commuteInputUndoCaptured = false;
+    });
 
-      document.getElementById('tl-title').value = '';
-      document.getElementById('tl-memo').value = '';
+    commuteInput.addEventListener('input', () => {
+      if (!commuteInputUndoCaptured) {
+        pushUndoSnapshot();
+        commuteInputUndoCaptured = true;
+      }
+      const val = Math.max(0, Number(commuteInput.value) || 0);
+      state.commuteAllowance = val;
+      if (val > Number(commuteSlider.max)) commuteSlider.max = String(val);
+      commuteSlider.value = String(val);
+      updatePlannerSummary();
+      saveState(false);
+    });
+
+    attachSafeRangeBehavior(commuteSlider, (val, isRevert) => {
+      state.commuteAllowance = val;
+      commuteInput.value = String(val);
+      updatePlannerSummary();
+      if (!isRevert) {
+        saveState(false);
+      }
+    });
+
+    const monthPicker = document.getElementById('ledger-month-picker');
+    monthPicker.value = state.selectedMonth;
+
+    function syncDateInputWithSelectedMonth() {
+      const today = getTodayDateString();
+      document.getElementById('entry-date').value = today.startsWith(state.selectedMonth)
+        ? today
+        : `${state.selectedMonth}-01`;
+      document.getElementById('entry-time').value = getCurrentTimeString();
+    }
+
+    monthPicker.addEventListener('change', () => {
+      if (!monthPicker.value) return;
+      state.selectedMonth = monthPicker.value;
+      syncDateInputWithSelectedMonth();
       saveState();
-      renderTimelineView();
-      showToast(`「${title}」（${startTime}）を追加しました`);
+      renderLedgerView();
     });
 
-    document.getElementById('tl-copy-weekdays-btn').addEventListener('click', () => {
-      const source = state.timelineByWeekday[state.selectedWeekday] || [];
-      ['mon', 'tue', 'wed', 'thu', 'fri'].forEach((wk) => {
-        state.timelineByWeekday[wk] = source.map((item, i) => ({
-          ...item,
-          id: `tl_${wk}_${Date.now()}_${i}`,
-          done: false
-        }));
-      });
-      saveState();
-      renderTimelineView();
-      showToast('平日（月〜金）すべてに同じタイムラインを反映しました');
-    });
-
-    document.getElementById('tl-copy-alldays-btn').addEventListener('click', () => {
-      const source = state.timelineByWeekday[state.selectedWeekday] || [];
-      ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach((wk) => {
-        state.timelineByWeekday[wk] = source.map((item, i) => ({
-          ...item,
-          id: `tl_${wk}_${Date.now()}_${i}`,
-          done: false
-        }));
-      });
-      saveState();
-      renderTimelineView();
-      showToast('全曜日（毎日）に同じタイムラインを反映しました');
-    });
-
-    document.getElementById('tl-copy-from-btn').addEventListener('click', () => {
-      const buttons = WEEKDAY_DEFS.filter((w) => w.key !== state.selectedWeekday).map((w) => ({
-        label: `${w.full}からコピー`,
-        className: 'px-3 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-800 hover:bg-stone-200 cursor-pointer',
-        onClick: () => {
-          const src = state.timelineByWeekday[w.key] || [];
-          state.timelineByWeekday[state.selectedWeekday] = src.map((item, i) => ({
-            ...item,
-            id: `tl_${state.selectedWeekday}_${Date.now()}_${i}`,
-            done: false
-          }));
-          saveState();
-          renderTimelineView();
-          showToast(`${w.full}のタイムラインをコピーしました`);
-        }
-      }));
-      buttons.push({ label: 'キャンセル' });
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      closeHeaderMenu();
       openConfirmDialog({
-        title: '別曜日からタイムラインをコピー',
-        message: 'どの曜日のルーティンを現在の曜日にコピーしますか？',
-        buttons
-      });
-    });
-
-    document.getElementById('tl-reset-checks-btn').addEventListener('click', () => {
-      const list = state.timelineByWeekday[state.selectedWeekday] || [];
-      list.forEach((item) => {
-        item.done = false;
-      });
-      saveState();
-      renderTimelineView();
-      showToast('完了チェックをリセットしました');
-    });
-
-    document.getElementById('tl-clear-day-btn').addEventListener('click', () => {
-      openConfirmDialog({
-        title: 'この曜日のタイムラインを全削除',
-        message: '表示中の曜日のルーティン予定をすべて削除しますか？',
+        title: '全データのリセット（ゼロ初期化）',
+        message: 'すべての設定・予算・家計簿・タイムライン・スケジュール・在庫データを 0円・空の状態に初期化しますか？',
         buttons: [
           { label: 'キャンセル' },
           {
-            label: '削除する',
-            className: 'px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
+            label: 'すべて0にリセットする',
+            className: 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer',
             onClick: () => {
-              state.timelineByWeekday[state.selectedWeekday] = [];
-              saveState();
+              state = getZeroResetState();
+              isEditingPresets = false;
+              grossInput.value = 0;
+              grossSlider.max = 500000;
+              grossSlider.value = 0;
+              commuteInput.value = 0;
+              commuteSlider.max = 50000;
+              commuteSlider.value = 0;
+              monthPicker.value = state.selectedMonth;
+              applyClockColor('black');
+              applyAppTheme('white');
+              updateBgSlideshow();
+              updateSheetsStatusIndicator();
+              syncDateInputWithSelectedMonth();
+              renderQuickPresets();
+              renderPlannerCategories();
+              updatePlannerSummary();
+              renderLedgerView();
               renderTimelineView();
-              showToast('タイムラインを削除しました');
+              renderDayScheduleView();
+              renderInventoryView();
+              switchTab('planner');
+              saveState();
+              showToast('すべての項目を0円・初期状態にリセットしました');
             }
           }
         ]
       });
     });
 
-    // =========================================================================
-    // VIEW 4: スケジュール（1日ごとの予定管理＆Googleカレンダー連携）
-    // =========================================================================
-    let showAllSchedules = false;
-    const dsMonthPicker = document.getElementById('day-sched-month-picker');
-    const dsStartDateInput = document.getElementById('ds-start-date');
-
-    dsMonthPicker.value = state.selectedScheduleMonth || getCurrentYearMonth();
-    dsStartDateInput.value = getTodayDateString();
-
-    const DS_CAT_META = {
-      outing: { label: 'お出かけ・遊び', badge: 'bg-amber-50 text-amber-900 border-amber-200' },
-      work: { label: '仕事・シフト・締切', badge: 'bg-blue-50 text-blue-900 border-blue-200' },
-      anniversary: { label: '記念日・イベント', badge: 'bg-rose-50 text-rose-900 border-rose-200' },
-      errand: { label: '手続き・通院・用事', badge: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-      other: { label: 'その他', badge: 'bg-stone-100 text-stone-800 border-stone-200' }
-    };
-
-    function buildGoogleCalendarUrl(ev) {
-      const startClean = ev.startDate.replace(/-/g, '');
-      const endBase = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
-      const endObj = new Date(`${endBase}T00:00:00`);
-      endObj.setDate(endObj.getDate() + 1);
-      const endClean = `${endObj.getFullYear()}${String(endObj.getMonth() + 1).padStart(2, '0')}${String(endObj.getDate()).padStart(2, '0')}`;
-
-      const params = new URLSearchParams({
-        action: 'TEMPLATE',
-        text: ev.title,
-        dates: `${startClean}/${endClean}`,
-        details: ev.memo || '生活管理手帳より登録',
-        location: ev.location || ''
-      });
-      return `https://calendar.google.com/calendar/render?${params.toString()}`;
-    }
-
-    function renderDayScheduleView() {
-      const listEl = document.getElementById('day-schedule-list');
-      const countBadge = document.getElementById('day-sched-count-badge');
-      const showAllBtn = document.getElementById('day-sched-show-all-btn');
-      if (!listEl) return;
-
-      if (showAllBtn) {
-        showAllBtn.textContent = showAllSchedules ? '選択月のみ表示に戻す' : '全期間の予定を表示';
-        showAllBtn.classList.toggle('bg-stone-900', showAllSchedules);
-        showAllBtn.classList.toggle('text-white', showAllSchedules);
-      }
-
-      const targetMonth = state.selectedScheduleMonth || getCurrentYearMonth();
-      const filtered = (state.daySchedules || [])
-        .filter((ev) => showAllSchedules || ev.startDate.startsWith(targetMonth))
-        .sort((a, b) => a.startDate.localeCompare(b.startDate));
-
-      countBadge.textContent = `${filtered.length}件`;
-      listEl.innerHTML = '';
-
-      if (filtered.length === 0) {
-        listEl.innerHTML = `
-          <div class="py-8 text-center text-xs text-stone-400">
-            登録されているスケジュールがありません。上のフォームから1日ごとの予定を追加できます。
-          </div>
-        `;
-        return;
-      }
-
-      filtered.forEach((ev) => {
-        const cat = DS_CAT_META[ev.category] || DS_CAT_META.other;
-        const row = document.createElement('div');
-        row.className = 'py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-fade-in';
-
-        const dateLabel =
-          ev.endDate && ev.endDate > ev.startDate ? `${ev.startDate} 〜 ${ev.endDate}` : ev.startDate;
-
-        row.innerHTML = `
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-xs sm:text-sm font-extrabold tabular-nums text-stone-900">${dateLabel}</span>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${cat.badge}">${cat.label}</span>
-              <span class="text-xs sm:text-sm font-bold text-stone-950">${ev.title}</span>
-              ${ev.syncedGcal ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">Googleカレンダー済</span>' : ''}
-            </div>
-            <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-stone-500">
-              ${ev.location ? `<span>📍 ${ev.location}</span>` : ''}
-              ${ev.memo ? `<span>📝 ${ev.memo}</span>` : ''}
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0"></div>
-        `;
-
-        const actionBox = row.querySelector('div:last-child');
-        const gcalBtn = document.createElement('a');
-        gcalBtn.href = buildGoogleCalendarUrl(ev);
-        gcalBtn.target = '_blank';
-        gcalBtn.rel = 'noopener noreferrer';
-        gcalBtn.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition-colors';
-        gcalBtn.textContent = '📅 Googleカレンダーに反映';
-        gcalBtn.addEventListener('click', () => {
-          ev.syncedGcal = true;
-          saveState();
-          setTimeout(renderDayScheduleView, 300);
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer';
-        delBtn.textContent = '✕';
-        delBtn.addEventListener('click', () => {
-          state.daySchedules = state.daySchedules.filter((x) => x.id !== ev.id);
-          saveState();
-          renderDayScheduleView();
-          showToast(`「${ev.title}」を削除しました`);
-        });
-
-        actionBox.appendChild(gcalBtn);
-        actionBox.appendChild(delBtn);
-        listEl.appendChild(row);
-      });
-    }
-
-    dsMonthPicker.addEventListener('change', () => {
-      if (!dsMonthPicker.value) return;
-      state.selectedScheduleMonth = dsMonthPicker.value;
-      showAllSchedules = false;
-      saveState();
-      renderDayScheduleView();
-    });
-
-    document.getElementById('day-sched-show-all-btn').addEventListener('click', () => {
-      showAllSchedules = !showAllSchedules;
-      renderDayScheduleView();
-    });
-
-    document.getElementById('day-schedule-add-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const startDate = dsStartDateInput.value;
-      const endDate = document.getElementById('ds-end-date').value;
-      const category = document.getElementById('ds-category').value;
-      const title = document.getElementById('ds-title').value.trim();
-      const location = document.getElementById('ds-location').value.trim();
-      const memo = document.getElementById('ds-memo').value.trim();
-      if (!startDate || !title) return;
-
-      state.daySchedules.push({
-        id: `ds_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        startDate,
-        endDate: endDate && endDate >= startDate ? endDate : '',
-        category,
-        title,
-        location,
-        memo,
-        syncedGcal: false
-      });
-
-      document.getElementById('ds-title').value = '';
-      document.getElementById('ds-location').value = '';
-      document.getElementById('ds-memo').value = '';
-      document.getElementById('ds-end-date').value = '';
-      saveState();
-      renderDayScheduleView();
-      showToast(`予定「${title}」を登録しました`);
-    });
-
-    document.getElementById('export-gcal-ics-btn').addEventListener('click', () => {
-      const list = state.daySchedules || [];
-      if (list.length === 0) {
-        showToast('書き出す予定がありません');
-        return;
-      }
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BudgetLifeNotebook//JP'];
-      list.forEach((ev) => {
-        const dtStart = ev.startDate.replace(/-/g, '');
-        const endBase = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
-        const endObj = new Date(`${endBase}T00:00:00`);
-        endObj.setDate(endObj.getDate() + 1);
-        const dtEnd = `${endObj.getFullYear()}${String(endObj.getMonth() + 1).padStart(2, '0')}${String(endObj.getDate()).padStart(2, '0')}`;
-
-        lines.push('BEGIN:VEVENT');
-        lines.push(`UID:${ev.id}@budgetlife`);
-        lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
-        lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
-        lines.push(`SUMMARY:${ev.title}`);
-        if (ev.location) lines.push(`LOCATION:${ev.location}`);
-        if (ev.memo) lines.push(`DESCRIPTION:${ev.memo}`);
-        lines.push('END:VEVENT');
-      });
-      lines.push('END:VCALENDAR');
-
-      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `schedule_${getTodayDateString()}.ics`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Googleカレンダー取り込み用（.ics）ファイルを出力しました');
-    });
-
-    // =========================================================================
-    // VIEW 5: 在庫リスト（日用品・食材ストック管理）
-    // =========================================================================
-    let filterLowInventoryOnly = false;
-
-    function renderInventoryView() {
-      const container = document.getElementById('inventory-list-container');
-      const lowBadge = document.getElementById('inventory-low-badge');
-      const totalBadge = document.getElementById('inventory-total-badge');
-      const filterBtn = document.getElementById('inventory-filter-low-btn');
-      if (!container) return;
-
-      const allItems = state.inventoryItems || [];
-      const lowItems = allItems.filter((item) => item.qty <= item.minQty);
-
-      lowBadge.textContent = `要補充：${lowItems.length}件`;
-      totalBadge.textContent = `${allItems.length}品目`;
-
-      if (filterBtn) {
-        filterBtn.textContent = filterLowInventoryOnly ? 'すべて表示に戻す' : '要補充のみ表示';
-        filterBtn.classList.toggle('bg-rose-700', filterLowInventoryOnly);
-        filterBtn.classList.toggle('text-white', filterLowInventoryOnly);
-      }
-
-      const displayList = filterLowInventoryOnly ? lowItems : allItems;
-      container.innerHTML = '';
-
-      if (displayList.length === 0) {
-        container.innerHTML = `
-          <div class="py-8 text-center text-xs text-stone-400">
-            ${filterLowInventoryOnly ? '要補充のアイテムはありません！' : '在庫アイテムが未登録です。上のフォームから追加できます。'}
-          </div>
-        `;
-        return;
-      }
-
-      displayList.forEach((item) => {
-        const isLow = item.qty <= item.minQty;
-        const row = document.createElement('div');
-        row.className = `py-3 flex items-center justify-between gap-3 ${isLow ? 'bg-rose-50/40 px-2.5 rounded-xl my-1' : ''}`;
-
-        row.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">${item.category}</span>
-              <span class="text-xs sm:text-sm font-bold text-stone-900">${item.name}</span>
-              ${isLow ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white">要補充</span>' : ''}
-            </div>
-            <div class="text-[11px] text-stone-500 mt-0.5">
-              補充ライン：${item.minQty}${item.unit}以下 ${item.memo ? `｜ ${item.memo}` : ''}
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0"></div>
-        `;
-
-        const controls = row.querySelector('div:last-child');
-
-        const minusBtn = document.createElement('button');
-        minusBtn.type = 'button';
-        minusBtn.className = 'w-8 h-8 rounded-xl border border-stone-300 bg-white text-stone-800 font-extrabold hover:bg-stone-100 cursor-pointer';
-        minusBtn.textContent = '−';
-        minusBtn.addEventListener('click', () => {
-          item.qty = Math.max(0, item.qty - 1);
-          saveState();
-          renderInventoryView();
-        });
-
-        const qtySpan = document.createElement('span');
-        qtySpan.className = `min-w-[3.5rem] text-center text-sm font-extrabold tabular-nums ${isLow ? 'text-rose-700' : 'text-stone-900'}`;
-        qtySpan.textContent = `${item.qty}${item.unit}`;
-
-        const plusBtn = document.createElement('button');
-        plusBtn.type = 'button';
-        plusBtn.className = 'w-8 h-8 rounded-xl border border-stone-300 bg-white text-stone-800 font-extrabold hover:bg-stone-100 cursor-pointer';
-        plusBtn.textContent = '＋';
-        plusBtn.addEventListener('click', () => {
-          item.qty += 1;
-          saveState();
-          renderInventoryView();
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'ml-1 p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer';
-        delBtn.textContent = '✕';
-        delBtn.addEventListener('click', () => {
-          state.inventoryItems = state.inventoryItems.filter((x) => x.id !== item.id);
-          saveState();
-          renderInventoryView();
-          showToast(`「${item.name}」を削除しました`);
-        });
-
-        controls.appendChild(minusBtn);
-        controls.appendChild(qtySpan);
-        controls.appendChild(plusBtn);
-        controls.appendChild(delBtn);
-        container.appendChild(row);
-      });
-    }
-
-    document.getElementById('inventory-filter-low-btn').addEventListener('click', () => {
-      filterLowInventoryOnly = !filterLowInventoryOnly;
-      renderInventoryView();
-    });
-
-    document.getElementById('inventory-add-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const category = document.getElementById('inv-category').value;
-      const name = document.getElementById('inv-name').value.trim();
-      const qty = Math.max(0, Math.round(Number(document.getElementById('inv-qty').value) || 0));
-      const minQty = Math.max(0, Math.round(Number(document.getElementById('inv-min-qty').value) ?? 1));
-      const unit = document.getElementById('inv-unit').value.trim() || '個';
-      const memo = document.getElementById('inv-memo').value.trim();
-      if (!name) return;
-
-      state.inventoryItems.push({
-        id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        category,
-        name,
-        qty,
-        minQty,
-        unit,
-        memo
-      });
-
-      document.getElementById('inv-name').value = '';
-      document.getElementById('inv-memo').value = '';
-      saveState();
-      renderInventoryView();
-      showToast(`在庫「${name}」を登録しました`);
-    });
-
-    document.getElementById('copy-shopping-list-btn').addEventListener('click', () => {
-      const lowItems = (state.inventoryItems || []).filter((item) => item.qty <= item.minQty);
-      if (lowItems.length === 0) {
-        showToast('現在、要補充のアイテムはありません');
-        return;
-      }
-      const text = [
-        '【買い物・要補充リスト】',
-        ...lowItems.map((i) => `・${i.name}（現在 ${i.qty}${i.unit}）${i.memo ? ` ※${i.memo}` : ''}`)
-      ].join('\n');
-      copyTextToClipboard(text);
-      showToast(`要補充リスト（${lowItems.length}品目）をコピーしました`);
-    });
-
-    // =========================================================================
-    // 初期描画＆時計タイマー起動
-    // =========================================================================
+    // 初期描画実行
     applyClockColor(state.clockColor);
     applyAppTheme(state.appTheme);
     updateBgSlideshow();
-    updateSheetsStatusIndicator();
-    renderQuickPresets();
-    syncLedgerFormOptions();
-    renderPlannerCategories();
-    updatePlannerSummary();
-    renderLedgerView();
-    renderTimelineView();
-    renderDayScheduleView();
-    renderInventoryView();
-    updateUndoButtonUi();
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
+    updateSheetsStatusIndicator();
+    syncDateInputWithSelectedMonth();
+    renderQuickPresets();
+    renderPlannerCategories();
+    updatePlannerSummary();
     switchTab('planner');
+    updateUndoButtonUi();
   </script>
 </body>
 </html>
